@@ -35,7 +35,6 @@ zelo:
   cache:
     enabled: false
 
-  delivery:
-    scheduler:
-      # 테스트 중 스케줄러가 배송 데이터를 바꾸지 않도록 끈다
-      enabled: false
+  scheduler:
+    enabled: false  # 테스트에서는 어떤 스케줄러도 돌리지 않는다
+

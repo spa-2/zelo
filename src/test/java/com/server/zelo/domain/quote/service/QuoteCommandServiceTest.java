@@ -93,8 +93,8 @@ class QuoteCommandServiceTest {
                 Map.of(1L, Set.of(Keyword.DOMESTIC), 2L, Set.of(Keyword.DOMESTIC, Keyword.ORGANIC)));
 
         // when
-        Quote quote = quoteCommandService.createQuote(1L, 5L, menuPlan(List.of(MenuPlanIngredient.of("김치", 1000, BaseUnit.G)),
-                List.of(Keyword.DOMESTIC, Keyword.ORGANIC)));
+        Quote quote = quoteCommandService.createQuote(1L, 5L,
+                menuPlan(List.of(MenuPlanIngredient.of("김치", 1000, BaseUnit.G)), List.of(Keyword.DOMESTIC, Keyword.ORGANIC)));
 
         // then
         assertThat(quote.items()).extracting(QuoteItem::productId).containsExactly(2L);
@@ -313,10 +313,15 @@ class QuoteCommandServiceTest {
     @Test
     void 재료를_다시_추가하면_그_재료의_이전_후보는_지운다() {
         // given
-        givenSubstituteQuote(List.of());
+        // 포기김치가 품절이라 총각김치를 대체 후보로 제안해 둔 견적 (아직 items에는 담기지 않음)
+        QuoteItem pickledRadish = new QuoteItem(3L, "P-3", "총각김치 1kg", "1개", 7900L, 1, 7900L);
+        given(quoteRepository.findByRoomId(5L)).willReturn(Optional.of(new Quote("q-1", 1L, 5L, "김치볶음밥",
+                List.of(), List.of(), 0L, LocalDateTime.now(), LocalDateTime.now().plusMinutes(10), Set.of(),
+                List.of(new SubstituteItem("김치", "포기김치 500g", pickledRadish)), null, List.of())));
         givenProducts(List.of(product(2L, kimchi, "백김치 1kg", 8900L, 1000, 80)), Map.of(2L, 100), Map.of());
 
         // when
+        // 후보 버튼이 아니라 채팅으로 "김치 추가"라고 직접 말한 경우
         Quote quote = quoteCommandService.addItem(1L, 5L, "김치", 400, BaseUnit.G);
 
         // then
@@ -360,6 +365,7 @@ class QuoteCommandServiceTest {
         assertThat(reason.keywordMentions()).isEmpty();
         assertThat(reason.summary()).isNull();
     }
+
     @Test
     void 수량을_바꿔도_근거는_그대로_둔다() {
         // given
@@ -460,7 +466,7 @@ class QuoteCommandServiceTest {
     }
 
     @Test
-    void 재료를_추가하면_고른_상품을_담는다() {
+    void 재료를_추가하면_그_재료에_맞는_상품을_골라_견적에_담는다() {
         // given
         givenQuote(List.of(item(9L, 3000L, 1)), List.of(new ExcludedItem("김치", "OUT_OF_STOCK")));
         givenProducts(List.of(product(1L, kimchi, "포기김치 500g", 5900L, 500, 100)), Map.of(1L, 100), Map.of());
@@ -517,6 +523,7 @@ class QuoteCommandServiceTest {
         assertThat(quote.excludedItems()).extracting(ExcludedItem::name, ExcludedItem::reason)
                 .containsExactly(tuple("김가루", "PRODUCT_NOT_FOUND"));
     }
+
     @Test
     void 막은_카테고리_상품은_고르지_않고_사용자_설정으로_제외한다() {
         // given
@@ -656,7 +663,7 @@ class QuoteCommandServiceTest {
         // then
         assertThat(quote.items()).extracting(QuoteItem::productId).containsExactly(1L, 3L);
         assertThat(quote.budget()).isEqualTo(15000L);
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId, option -> option.item().productName())
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId, option -> option.item().productName())
                 .containsExactly(tuple(1L, "썰은김치 1kg"), tuple(3L, "계란 10구"));
     }
 
@@ -695,48 +702,49 @@ class QuoteCommandServiceTest {
 
     @Test
     void 예산_후보를_고르면_그_상품만_바꾸고_나머지_후보는_남긴다() {
-        // given
-        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 15000L, List.of(
-                new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
+        // given (견적에 1번과 3번을 상품을 담고 1번의 후보는 2번, 3번의 후보는 3번으로 지정한다.)
+        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 15000L,
+                List.of(new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
         given(inventoryService.findAvailableQuantities(List.of(2L))).willReturn(Map.of(2L, 10));
 
         // when
         Quote quote = quoteCommandService.applyBudgetOption(1L, 5L, 1L);
 
-        // then
+        // then (1번의 상품 후보인 2번이 담겨 2번과 3번이 남음)
         assertThat(quote.items()).extracting(QuoteItem::productId).containsExactly(2L, 3L);
         assertThat(quote.totalAmount()).isEqualTo(14000L);
         assertThat(quote.overBudget()).isFalse();
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId).containsExactly(3L);
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId).containsExactly(3L);
         assertThat(quote.quoteId()).isNotEqualTo("q-1");
     }
 
     @Test
     void 바꿔도_예산을_넘으면_나머지_후보는_남긴다() {
         // given
-        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 10000L, List.of(
-                new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
+        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 10000L,
+                List.of(new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
         given(inventoryService.findAvailableQuantities(List.of(2L))).willReturn(Map.of(2L, 10));
 
         // when
         Quote quote = quoteCommandService.applyBudgetOption(1L, 5L, 1L);
 
-        // then
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId).containsExactly(3L);
+        // then (1번이 2번으로 바뀌어 합계 14000이 되어도 예산 10000을 넘으므로, 3번의 후보를 눌러 더 줄일 수 있게 남긴다)
+        assertThat(quote.overBudget()).isTrue();
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId).containsExactly(3L);
     }
 
     @Test
     void 수량을_바꾼_상품의_예산_후보는_지운다() {
         // given
-        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 10000L, List.of(
-                new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
+        givenBudgetQuote(List.of(item(1L, 12000L, 1), item(3L, 5000L, 1)), 10000L,
+                List.of(new BudgetOption(1L, item(2L, 9000L, 1)), new BudgetOption(3L, item(4L, 3500L, 1))));
         given(inventoryService.findAvailableQuantities(List.of(1L))).willReturn(Map.of(1L, 10));
 
         // when
         Quote quote = quoteCommandService.changeQuantity(1L, 5L, 1L, 2);
 
-        // then
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId).containsExactly(3L);
+        // then (1번 상품이 없음)
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId).containsExactly(3L);
     }
 
     @Test
@@ -761,6 +769,7 @@ class QuoteCommandServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
     }
+
     @Test
     void 재료를_추가해서_예산을_넘으면_추가한_상품의_더_싼_후보도_준다() {
         // given
@@ -774,7 +783,7 @@ class QuoteCommandServiceTest {
 
         // then
         assertThat(quote.items()).extracting(QuoteItem::productId).containsExactly(9L, 1L);
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId, option -> option.item().productId())
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId, option -> option.item().productId())
                 .containsExactly(tuple(1L, 2L));
     }
 
@@ -791,6 +800,7 @@ class QuoteCommandServiceTest {
         // then
         assertThat(quote.items()).extracting(QuoteItem::productId).containsExactly(2L, 1L);
     }
+
     @Test
     void 예산_안이던_견적에_재료를_더해서_넘으면_기존_상품_후보도_다시_보여준다() {
         // given
@@ -802,11 +812,11 @@ class QuoteCommandServiceTest {
 
         // then
         assertThat(quote.overBudget()).isTrue();
-        assertThat(quote.budgetOptions()).extracting(BudgetOption::productId).containsExactly(1L);
+        assertThat(quote.budgetOptions()).extracting(BudgetOption::currentProductId).containsExactly(1L);
     }
 
     @Test
-    void 고른_상품이_맞춘_조건은_더_싼_후보도_다_맞춰야_한다() {
+    void 고른_상품의_조건을_일부만_맞추는_더_싼_상품이_있어도_예산_후보로_안_준다() {
         // given
         Product baek = product(1L, kimchi, "국산 백김치 1kg", 12000L, 1000, 100);
         Product importedBaek = product(2L, kimchi, "수입 백김치 1kg", 7000L, 1000, 10);
@@ -835,12 +845,14 @@ class QuoteCommandServiceTest {
         assertThat(quote.items()).extracting(QuoteItem::productId, QuoteItem::quantity).containsExactly(tuple(1L, 2));
     }
 
+    // 5번 채팅방의 현재 견적(Redis)을 준비한다. 후보·예산·조건이 없는 기본 견적
     private void givenQuote(List<QuoteItem> items, List<ExcludedItem> excludedItems) {
         long total = items.stream().mapToLong(QuoteItem::lineAmount).sum();
         given(quoteRepository.findByRoomId(5L)).willReturn(Optional.of(new Quote("q-1", 1L, 5L, "김치볶음밥",
                 items, excludedItems, total, LocalDateTime.now(), LocalDateTime.now().plusMinutes(10))));
     }
 
+    // items 외에 "김치" 대체 후보(상품1) 한 개가 항상 함께 들어 있는 견적을 준비한다. 후보를 직접 정하려면 견적을 따로 만든다
     private void givenSubstituteQuote(List<QuoteItem> items) {
         long total = items.stream().mapToLong(QuoteItem::lineAmount).sum();
         SubstituteItem substitute = new SubstituteItem("김치", "백김치 1kg", item(1L, 5900L, 1));
@@ -849,6 +861,7 @@ class QuoteCommandServiceTest {
                 List.of(substitute), null, List.of())));
     }
 
+    // 예산(budget)과 더 싼 상품 후보(budgetOptions)가 들어 있는 견적을 준비한다
     private void givenBudgetQuote(List<QuoteItem> items, Long budget, List<BudgetOption> budgetOptions) {
         long total = items.stream().mapToLong(QuoteItem::lineAmount).sum();
         given(quoteRepository.findByRoomId(5L)).willReturn(Optional.of(new Quote("q-1", 1L, 5L, "김치볶음밥",
@@ -856,10 +869,7 @@ class QuoteCommandServiceTest {
                 List.of(), budget, budgetOptions)));
     }
 
-    private QuoteItem item(Long productId, Long price, int quantity) {
-        return new QuoteItem(productId, "P-" + productId, "상품" + productId, "1개", price, quantity, price * quantity);
-    }
-
+    // 견적을 만들 때 부르는 외부 조회 4곳을 한꺼번에 준비한다. 후보 상품, 상품별 가용 재고(없는 ID는 0 취급), 상품별 키워드, 리뷰(없음)
     private void givenProducts(List<Product> products, Map<Long, Integer> stocks, Map<Long, Set<Keyword>> keywords) {
         given(productService.findQuoteCandidates(anyMap(), anyCollection())).willReturn(products);
         given(inventoryService.findAvailableQuantities(anyCollection())).willReturn(stocks);
@@ -867,20 +877,28 @@ class QuoteCommandServiceTest {
         given(reviewService.findReviewEvidences(anyList(), anySet())).willReturn(Map.of());
     }
 
+    // 이름은 "상품{id}", 코드는 "P-{id}", 단위는 "1개"로 고정한 견적 항목. 가격과 수량만 의미가 있을 때 쓴다
+    private QuoteItem item(Long productId, Long price, int quantity) {
+        return new QuoteItem(productId, "P-" + productId, "상품" + productId, "1개", price, quantity, price * quantity);
+    }
+
     private MenuPlan menuPlan(List<MenuPlanIngredient> ingredients, List<Keyword> conditions) {
         return menuPlan(ingredients, conditions, null);
     }
 
+    // LLM이 생성하는 장보기 요청(SHOPPING_REQUEST) 메뉴 계획. 메뉴는 "김치볶음밥" 4인분으로 고정
     private MenuPlan menuPlan(List<MenuPlanIngredient> ingredients, List<Keyword> conditions, Long budget) {
         return MenuPlan.of(MenuPlanIntent.SHOPPING_REQUEST, "김치볶음밥", 4, budget, ingredients, conditions, List.of());
     }
 
+    // 엔티티에 id setter가 없어서 리플렉션으로 id를 넣는다. parent가 null이면 대분류
     private Category category(Long id, String name, Category parent) {
         Category category = parent == null ? Category.of(name, true) : Category.of(parent, name);
         ReflectionTestUtils.setField(category, "id", id);
         return category;
     }
 
+    // 코드는 "P-{id}", 브랜드는 "브랜드 A", 단위는 "1개"로 고정한 상품. id와 판매량은 setter가 없어 리플렉션으로 넣는다
     private Product product(Long id, Ingredient ingredient, String name, Long price, int contentAmount, int salesCount) {
         Product product = Product.of("P-" + id, ingredient, "브랜드 A", name, null, price, contentAmount, "1개");
         ReflectionTestUtils.setField(product, "id", id);

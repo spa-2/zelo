@@ -132,7 +132,7 @@ public class QuoteExplainPrompt {
         lines.add("더 싼 상품 후보:" + (quote.budgetOptions().isEmpty() ? " 없음" : ""));
         for (BudgetOption option : quote.budgetOptions()) {
             QuoteItem cheaper = option.item();
-            lines.add("- " + productLabel(quote, option.productId()) + " → " + productLabel(cheaper) + " "
+            lines.add("- " + productLabel(quote, option.currentProductId()) + " → " + productLabel(cheaper) + " "
                     + cheaper.quantity() + "개, " + won(cheaper.lineAmount()));
         }
     }

@@ -311,7 +311,7 @@ class QuoteQualityEvalTest {
     // 사용자가 예산 후보를 모두 눌렀을 때의 합계
     private long afterBudgetOptions(Quote quote) {
         Map<Long, QuoteItem> options = quote.budgetOptions().stream()
-                .collect(Collectors.toMap(BudgetOption::productId, BudgetOption::item));
+                .collect(Collectors.toMap(BudgetOption::currentProductId, BudgetOption::item));
         return quote.items().stream()
                 .mapToLong(item -> options.getOrDefault(item.productId(), item).lineAmount()).sum();
     }
@@ -332,7 +332,7 @@ class QuoteQualityEvalTest {
         quote.items().forEach(item -> summary.add(item.productId() + "x" + item.quantity()));
         quote.substitutes().forEach(substitute -> summary.add("S" + substitute.item().productId()));
         quote.excludedItems().forEach(excluded -> summary.add(excluded.name() + ":" + excluded.reason()));
-        quote.budgetOptions().forEach(option -> summary.add(option.productId() + ">" + option.item().productId()));
+        quote.budgetOptions().forEach(option -> summary.add(option.currentProductId() + ">" + option.item().productId()));
         return summary;
     }
 

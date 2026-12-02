@@ -40,25 +40,26 @@ import org.springframework.util.StringUtils;
 @Component
 public class ResilientLlmGateway implements LlmGateway {
 
-    // 감싸는 대상(real/fake 구현)을 이 이름으로 등록해, 이 클래스가 자기 자신을 주입받지 않게 한다
-    public static final String DELEGATE = "llmDelegate";
+    private static final String CUT = "CUT";
     // [모니터링] 지표의 outcome 태그 값. 실패는 오류 코드(AI_002 등)를 그대로 쓴다
     private static final String SUCCESS = "SUCCESS";
     // [모니터링] zelo.llm.time.budget.exceeded의 stage 태그 값: 시도하지 않음 / 남은 시간에 맞춰 짧게 기다리다 끊음
     private static final String SKIPPED = "SKIPPED";
-    private static final String CUT = "CUT";
+    // 감싸는 대상(real/fake 구현)을 이 이름으로 등록해, 이 클래스가 자기 자신을 주입받지 않게 한다
+    public static final String DELEGATE = "llmDelegate";
 
+    // LlmResilienceConfig 를 통해 설정
     private final Retry retry;
     private final String model;
     // 시도당 시간 제한(zelo.llm.timeout). 메시지에 남은 시간이 이보다 적을 때만 더 짧게 기다린다
     private final Duration timeout;
-    private final String reviewSummaryModel;
     private final LlmGateway llmGateway;
     private final TimeLimiter timeLimiter;
+    private final String reviewSummaryModel;
+    private final LlmTimeBudget llmTimeBudget;
     private final CircuitBreaker circuitBreaker;
     // [모니터링] zelo.llm.call, zelo.llm.attempt, zelo.llm.tokens 지표를 남기는 데만 쓴다
     private final BusinessMetrics businessMetrics;
-    private final LlmTimeBudget llmTimeBudget;
     private final ExecutorService executorService;
     // [모니터링] explain 호출을 QUOTE_EXPLAIN과 CHAT_ANSWER로 나눠 기록하는 데만 쓴다 (explainOperation)
     private final QuoteExplainPrompt quoteExplainPrompt;
@@ -138,7 +139,8 @@ public class ResilientLlmGateway implements LlmGateway {
 
     @Override
     public LlmReply summarizeReviews(String systemPrompt, String reviewText) {
-        return call(LlmOperation.REVIEW_SUMMARY, reviewSummaryModel, () -> withUsage(requireSummary(llmGateway.summarizeReviews(systemPrompt, reviewText)))).content();
+        return call(LlmOperation.REVIEW_SUMMARY, reviewSummaryModel, () -> withUsage(
+                requireSummary(llmGateway.summarizeReviews(systemPrompt, reviewText)))).content();
     }
 
     // 재시도(바깥) → 서킷 브레이커 → 시도당 시간 제한(안쪽) 순서로 감싼다.
@@ -153,11 +155,20 @@ public class ResilientLlmGateway implements LlmGateway {
                     .orElseThrow(() -> skipAttempt(operation));
 
             // (가) 시도 1번 = 다른 스레드에서 실행하고, 정한 시간만 기다린다.
-            Callable<LlmResult<T>> attempt = () -> limitTime(operation, attemptTimeout,
-                    () -> executorService.submit(() -> businessMetrics.track("zelo.llm.inflight", () -> {
-                        businessMetrics.count(BusinessMetric.LLM_EXECUTION_STARTED, "operation", operation.name());
-                        return request.get();
-                    }, "operation", operation.name())));
+            Callable<LlmResult<T>> attempt =
+                    () -> limitTime(operation, attemptTimeout,
+                        () -> executorService.submit(
+                            () -> businessMetrics.track(
+                                    "zelo.llm.inflight",
+                                    () -> {
+                                        businessMetrics.count(BusinessMetric.LLM_EXECUTION_STARTED, "operation", operation.name());
+                                        return request.get();
+                                    },
+                                    "operation",
+                                    operation.name()
+                            )
+                        )
+                    );
 
             // (나) 그 시도를 서킷 브레이커로 감싼다.
             Callable<LlmResult<T>> guarded = CircuitBreaker.decorateCallable(circuitBreaker, attempt);

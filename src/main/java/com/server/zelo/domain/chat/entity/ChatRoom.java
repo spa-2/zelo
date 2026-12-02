@@ -32,11 +32,11 @@ public class ChatRoom extends BaseCreatedEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 회원 도메인과 엔티티로 묶이지 않도록 ID만 보관하며, 사용자는 채팅방을 여러 개 가질 수 있어 unique 설정도 없습니다.
+    // 회원 도메인과 엔티티로 묶이지 않도록 ID만 보관하며, 사용자는 채팅방을 여러 개 가질 수 있어 unique 설정도 없음
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    // 첫 사용자 메시지 앞부분으로 채워지며 그전에는 null이고 화면에서 "새 대화"로 보여줍니다.
+    // 첫 사용자 메시지 앞부분으로 채워지며 그전에는 null이고 화면에서 "새 대화"로 보여줌
     @Column(name = "title", nullable = true, length = 50)
     private String title;
 
@@ -73,7 +73,7 @@ public class ChatRoom extends BaseCreatedEntity {
         }
         // 줄바꿈·연속 공백을 한 칸으로 줄여 목록에서 한 줄로 보이게 한다
         String normalized = firstMessage.strip().replaceAll("\\s+", " ");
-        // 이모지가 반으로 잘리지 않도록 글자(code point) 단위로 자른다
+        // 제목이 너무 길어지거나 이모지가 반으로 잘리지 않도록 글자 유니코드 글자를 기준으로 제한을 건다.
         if (normalized.codePointCount(0, normalized.length()) <= TITLE_MAX_LENGTH) {
             this.title = normalized;
             return;

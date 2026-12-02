@@ -61,6 +61,7 @@ public class ChatMessageCommandService {
 
     // 재전송으로 같은 메시지가 두 번 처리되지 않게 한다. 키가 없으면(화면이 아직 보내지 않으면) 지금처럼 처리한다
     public ChatMessageResponse sendMessage(Long roomId, Long userId, String text, String idempotencyKey) {
+        // Todo 멱등키가 없으면 거절하기
         if (idempotencyKey == null) {
             return sendMessage(roomId, userId, text);
         }
@@ -70,6 +71,7 @@ public class ChatMessageCommandService {
     }
 
     public StartChatResponse startChat(Long userId, String text, String idempotencyKey) {
+        // Todo 멱등키가 없으면 거절하기
         if (idempotencyKey == null) {
             return startChat(userId, text);
         }

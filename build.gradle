@@ -111,6 +111,8 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
     jvmArgs '-Duser.timezone=Asia/Seoul'
+    // @ActiveProfiles("test")가 없는 @SpringBootTest에서도 스케줄러가 돌지 않게 한다
+    systemProperty 'zelo.scheduler.enabled', 'false'
     //  테스트 끝나면 리포트 생성
     finalizedBy tasks.named('jacocoTestReport')
 }

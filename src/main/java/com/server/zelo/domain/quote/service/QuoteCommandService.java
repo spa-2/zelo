@@ -193,7 +193,7 @@ public class QuoteCommandService {
     public Quote applyBudgetOption(Long userId, Long roomId, Long productId) {
         Quote quote = getQuote(userId, roomId);
         BudgetOption target = quote.budgetOptions().stream()
-                .filter(option -> option.productId().equals(productId))
+                .filter(option -> option.currentProductId().equals(productId))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         QuoteItem cheaper = target.item();
@@ -356,7 +356,7 @@ public class QuoteCommandService {
     private List<BudgetOption> keepOptions(Quote quote, List<QuoteItem> items) {
         return quote.budgetOptions().stream()
                 .filter(option -> quote.items().stream()
-                        .anyMatch(item -> item.productId().equals(option.productId()) && items.contains(item)))
+                        .anyMatch(item -> item.productId().equals(option.currentProductId()) && items.contains(item)))
                 .toList();
     }
 

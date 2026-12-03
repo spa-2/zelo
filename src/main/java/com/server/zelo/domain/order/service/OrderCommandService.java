@@ -95,16 +95,14 @@ public class OrderCommandService {
     /**
      * 주문 전체를 취소하고, 품목별 재고 처리 상태에 따라 재고를 되돌린다.
      *
-     * <p>PAYMENT_PENDING 또는 PAID 주문을 CANCELED로 변경하고,
+     * PAYMENT_PENDING 또는 PAID 주문을 CANCELED로 변경하고,
      * 각 품목의 재고 상태에 따라 다음과 같이 처리한다.
-     * <ul>
-     *   <li>RESERVED: 구매 수량만큼 선점을 해제한다.</li>
-     *   <li>DEDUCTED: 이미 취소된 수량을 제외한 남은 수량만 복원한다.</li>
-     *   <li>RESTORED: 이미 전량 복원된 품목이므로 건너뛴다.</li>
-     *   <li>RELEASED: 허용되지 않은 상태로 판단하여 예외를 발생시킨다.</li>
-     * </ul>
+     * - RESERVED: 구매 수량만큼 선점을 해제한다.
+     * - DEDUCTED: 이미 취소된 수량을 제외한 남은 수량만 복원한다.
+     * - RESTORED: 이미 전량 복원된 품목이므로 건너뛴다.
+     * - RELEASED: 허용되지 않은 상태로 판단하여 예외를 발생시킨다.
      *
-     * <p>주문·품목 상태 변경과 재고 처리는 하나의 트랜잭션으로 수행하며,
+     * 주문·품목 상태 변경과 재고 처리는 하나의 트랜잭션으로 수행하며,
      * 처리 중 예외가 발생하면 전체 변경을 롤백한다.
      *
      * @param orderId 취소할 주문 ID
@@ -150,11 +148,12 @@ public class OrderCommandService {
         }
     }
 
+    // Todo 트랜잭션 제거
     public CreateOrderConfirmationResponse createConfirmation(Long userId, CreateOrderConfirmationRequest request) {
         // 본인 명의 채팅방 소유 확인
         chatRoomService.getOwnedChatRoom(request.roomId(), userId);
 
-        // 견적 조회·검증 (Mock)
+        // 견적 조회·검증
         Quote quote = quoteService.validateForOrder(request.roomId(), userId, request.quoteId());
 
         // 취소된 주문의 견적은 주문 단계에서 어차피 거부되므로 확인 정보를 발급하기 전에 막음
@@ -292,7 +291,7 @@ public class OrderCommandService {
     /**
      * 환불 완료된 주문 상품의 수량만큼 취소 이력을 반영하고 재고를 복원한다.
      *
-     * <p>모든 요청 품목을 먼저 검증하고, 상품 ID 오름차순으로 재고를 복원한다.
+     * 모든 요청 품목을 먼저 검증하고, 상품 ID 오름차순으로 재고를 복원한다.
      * 일부 수량만 취소되면 주문은 PAID를 유지하고,
      * 모든 품목이 전량 취소되면 CANCELED로 변경한다.
      *

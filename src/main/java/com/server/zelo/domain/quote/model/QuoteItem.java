@@ -8,6 +8,7 @@ public record QuoteItem(
         String productUnit,
         Long unitPrice,
         Integer quantity,
+        // 이 항목의 금액 (단가 * 수량)
         Long lineAmount,
         QuoteItemReason reason
 ) {

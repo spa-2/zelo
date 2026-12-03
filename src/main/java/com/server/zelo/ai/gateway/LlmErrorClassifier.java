@@ -14,8 +14,8 @@ import tools.jackson.core.JacksonException;
 // OpenAI가 보내주는 예외가 우리 ErrorCode로 치면 무엇인가를 내타내는 클래스
 public final class LlmErrorClassifier {
 
-    private static final int TOO_MANY_REQUESTS = 429;
     private static final int SERVER_ERROR_MIN = 500;
+    private static final int TOO_MANY_REQUESTS = 429;
 
     private static final Set<ErrorCode> RETRYABLE = Set.of(
             ErrorCode.AI_TIMEOUT,

@@ -22,8 +22,10 @@ public class PortOneWebhookVerifier {
     private final JsonMapper jsonMapper;
     private final WebhookVerifier webhookVerifier;
 
-    public PortOneWebhookVerifier(@Value("${zelo.portone.webhook-secret}") String webhookSecret,
-                                  JsonMapper jsonMapper, Validator validator) {
+    public PortOneWebhookVerifier(
+            @Value("${zelo.portone.webhook-secret}")
+            String webhookSecret,
+            JsonMapper jsonMapper, Validator validator) {
         // 시크릿이 없는 환경(CI, 로컬)에서도 앱은 뜨게 하고 웹훅 수신 시 거절한다
         this.webhookVerifier = (webhookSecret == null || webhookSecret.isBlank()) ? null : new WebhookVerifier(webhookSecret);
         this.jsonMapper = jsonMapper;

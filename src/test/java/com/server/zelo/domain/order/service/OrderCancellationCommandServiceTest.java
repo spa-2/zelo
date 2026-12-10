@@ -54,6 +54,8 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+// OrderCommandService.cancelBeforePayment, findPaymentIdForCancellation(결제 전 사용자 취소)만 테스트한다
+// OrderCommandService의 테스트는 기능별로 파일이 나뉘어 있다 (Order○○CommandServiceTest). 같은 클래스를 테스트하지만 이 파일은 위 메서드만 다룬다
 @ExtendWith(MockitoExtension.class)
 class OrderCancellationCommandServiceTest {
 

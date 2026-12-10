@@ -6,6 +6,7 @@ public record QuoteItem(
         String productName,
         // Product.unitLabel 값 (ex: 1kg, 10구)
         String productUnit,
+        // 견적 상품 하나의 가격
         Long unitPrice,
         Integer quantity,
         // 이 항목의 금액 (단가 * 수량)

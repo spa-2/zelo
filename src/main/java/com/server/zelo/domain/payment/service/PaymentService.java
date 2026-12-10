@@ -19,8 +19,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentService {
 
-    private static final String PORTONE_ID_PREFIX = "payment-";
     private static final int STALE_CONFIRM_BATCH_SIZE = 20;
+    private static final String PORTONE_ID_PREFIX = "payment-";
+
     private final PaymentRepository paymentRepository;
 
     // 웹훅이 와도 주문을 찾을 수 있게 결제창 전에 서버가 결제 ID를 발급한다

@@ -42,6 +42,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.*;
 
+// OrderCommandService.cancelItems(부분 취소)를 주로 테스트한다. cancel, cancelIfPossible도 일부 다룬다
+// OrderCommandService의 테스트는 기능별로 파일이 나뉘어 있다 (Order○○CommandServiceTest). 같은 클래스를 테스트하지만 이 파일은 위 메서드만 다룬다
 @ExtendWith(MockitoExtension.class)
 class OrderPartialCancellationCommandServiceTest {
 

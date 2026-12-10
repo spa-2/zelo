@@ -62,9 +62,9 @@ class QuoteCommandServiceTest {
     @InjectMocks
     private QuoteCommandService quoteCommandService;
 
-    private final Ingredient kimchi = Ingredient.of(Category.of(Category.of("국·반찬", true), "김치·젓갈"), "김치", BaseUnit.G);
-    private final Ingredient soju = Ingredient.of(Category.of(Category.of("주류", false), "소주·전통주"), "소주", BaseUnit.ML);
     private final Ingredient egg = Ingredient.of(Category.of(Category.of("계란·유제품", true), "계란"), "계란", BaseUnit.EA);
+    private final Ingredient soju = Ingredient.of(Category.of(Category.of("주류", false), "소주·전통주"), "소주", BaseUnit.ML);
+    private final Ingredient kimchi = Ingredient.of(Category.of(Category.of("국·반찬", true), "김치·젓갈"), "김치", BaseUnit.G);
 
     @Test
     void 조건_키워드가_붙은_상품을_고르고_필요량만큼_담는다() {

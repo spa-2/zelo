@@ -58,6 +58,14 @@ public class QuoteCommandService {
     private final InventoryService inventoryService;
     private final UserBlockedCategoryService userBlockedCategoryService;
 
+    private record Selection(
+            List<QuoteItem> items,
+            List<ExcludedItem> excludedItems,
+            List<SubstituteItem> substitutes,
+            Map<Long, QuoteItem> cheaperItems
+    ) {
+    }
+
     public Quote createQuote(Long userId, Long roomId, MenuPlan menuPlan) {
         Set<Keyword> conditions = new HashSet<>(menuPlan.conditions());
         Set<Long> blockedCategoryIds = userBlockedCategoryService.findBlockedCategoryIds(userId);
@@ -191,6 +199,7 @@ public class QuoteCommandService {
 
     // 고른 상품 하나만 더 싼 걸로 바꿈. 나머지 상품 후보는 그대로 둠
     public Quote applyBudgetOption(Long userId, Long roomId, Long productId) {
+        // 현재 교체 하려는 상품의 대체 상품을 가져오고 재고검사를 한다. 같은 상품이 2개 이상있어도 하나만 바꾸게 first로 하나만 가져온다.
         Quote quote = getQuote(userId, roomId);
         BudgetOption target = quote.budgetOptions().stream()
                 .filter(option -> option.currentProductId().equals(productId))
@@ -200,7 +209,7 @@ public class QuoteCommandService {
         if (inventoryService.findAvailableQuantities(List.of(cheaper.productId())).getOrDefault(cheaper.productId(), 0) < cheaper.quantity()) {
             throw new BusinessException(ErrorCode.INSUFFICIENT_STOCK);
         }
-        // 같은 상품이 두 줄이어도 재고는 한 줄 수량만 봤으니 한 줄만 바꿈
+
         QuoteItem replaced = getItem(quote, productId);
         List<QuoteItem> items = quote.items().stream()
                 .map(item -> item == replaced ? cheaper : item)
@@ -210,13 +219,15 @@ public class QuoteCommandService {
     }
 
     private Selection select(List<MenuPlanIngredient> requested, Set<Keyword> conditions, Set<Long> blockedCategoryIds) {
-        // 같은 재료가 두 번 오면 양을 합쳐서 한 줄로 고름. 같은 상품이 두 줄 생기면 후보가 어느 줄 건지 꼬여서
+        // 같은 재료가 두 번 오면 양을 합쳐서 한 줄로 고름. 같은 상품이 두 줄 생기면 후보가 어느 줄 건지 꼬임
         Map<String, MenuPlanIngredient> merged = new LinkedHashMap<>();
-        requested.forEach(ingredient -> merged.merge(ingredient.name(), ingredient,
-                (first, second) -> MenuPlanIngredient.of(first.name(), first.amount() + second.amount(), first.unit())));
+        requested.forEach(ingredient ->
+                merged.merge(ingredient.name(), ingredient, (first, second) ->
+                        MenuPlanIngredient.of(first.name(), first.amount() + second.amount(), first.unit())));
         List<MenuPlanIngredient> ingredients = List.copyOf(merged.values());
         Map<String, Integer> requiredAmounts = new LinkedHashMap<>();
         ingredients.forEach(ingredient -> requiredAmounts.put(ingredient.name(), ingredient.amount()));
+
         // 재료의 상품을 다 보지 않고 판매량·총액 상위 후보만 받는다 (상품이 많으면 재료 하나에 수천 개라서)
         List<Product> products = productService.findQuoteCandidates(requiredAmounts, conditions);
         List<Long> productIds = products.stream().map(Product::getId).toList();
@@ -365,9 +376,10 @@ public class QuoteCommandService {
                 item.unitPrice(), quantity, item.unitPrice() * quantity, item.reason());
     }
 
-    // 필요한 양을 상품 1개 용량으로 나눠서 올림 (김치 400g인데 500g짜리면 1개)
+    // 몇 개를 사야 하는지. 필요한 양을 상품 1개 용량으로 나눠서 올림한다 (모자라면 하나 더)
+    // ex: 400g 필요, 500g짜리 -> 1개 / 600g 필요, 500g짜리 -> 2개
     private int quantity(MenuPlanIngredient ingredient, Product product) {
-        return (ingredient.amount() + product.getContentAmount() - 1) / product.getContentAmount();
+        return (int) Math.ceil((double) ingredient.amount() / product.getContentAmount());
     }
 
     // 조건을 가장 많이 맞춘 상품들 중에서만 고름 (아이 있는 집인데 매운 김치가 점수로 이기면 안 돼서)
@@ -414,7 +426,4 @@ public class QuoteCommandService {
         return product.getPrice() * quantity(ingredient, product);
     }
 
-    private record Selection(List<QuoteItem> items, List<ExcludedItem> excludedItems, List<SubstituteItem> substitutes,
-                             Map<Long, QuoteItem> cheaperItems) {
-    }
 }

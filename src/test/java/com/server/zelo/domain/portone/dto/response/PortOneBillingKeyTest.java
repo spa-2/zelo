@@ -15,8 +15,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class PortOneBillingKeyTest {
 
     private static final PortOneBillingKeyResponse.Customer CUSTOMER = new PortOneBillingKeyResponse.Customer("1");
-    private static final PortOneBillingKeyResponse.Card CARD =
-            new PortOneBillingKeyResponse.Card("신한카드", "53275000****1234");
+    private static final PortOneBillingKeyResponse.Method.Card CARD =
+            new PortOneBillingKeyResponse.Method.Card("신한카드", "53275000****1234");
 
     @Test
     void 카드_빌링키면_카드_이름과_번호_끝_4자리로_표시_이름을_만든다() {
@@ -37,7 +37,7 @@ class PortOneBillingKeyTest {
     void 카드_이름이_없으면_카드로_표시한다() {
         // given
         PortOneBillingKeyResponse response = response("ISSUED", new PortOneBillingKeyResponse.Method(
-                "BillingKeyPaymentMethodCard", new PortOneBillingKeyResponse.Card(null, "53275000****1234")));
+                "BillingKeyPaymentMethodCard", new PortOneBillingKeyResponse.Method.Card(null, "53275000****1234")));
 
         // when // then
         assertThat(PortOneBillingKey.from(response).displayName()).isEqualTo("카드 1234");

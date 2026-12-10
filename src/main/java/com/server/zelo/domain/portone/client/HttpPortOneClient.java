@@ -23,18 +23,16 @@ import java.net.SocketTimeoutException;
 @ConditionalOnProperty(name = "zelo.portone.mode", havingValue = "real")
 public class HttpPortOneClient implements PortOneClient {
 
-    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
-    private static final String IDEMPOTENCY_KEY_PREFIX = "cancel-";
     private static final String PG_PROVIDER = "PG_PROVIDER";
     private static final String ALREADY_PAID = "ALREADY_PAID";
+    private static final String IDEMPOTENCY_KEY_PREFIX = "cancel-";
+    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
     private static final String ALREADY_CANCELLED = "PAYMENT_ALREADY_CANCELLED";
     private static final String IDEMPOTENCY_OUTSTANDING = "IDEMPOTENCY_OUTSTANDING_REQUEST";
     private static final String BILLING_KEY_ALREADY_DELETED = "BILLING_KEY_ALREADY_DELETED";
 
     private final RestClient portOneRestClient;
     private final PortOneProperties portOneProperties;
-
-
 
     @Override
     public PortOnePayment getPayment(String portoneId) {
@@ -65,6 +63,7 @@ public class HttpPortOneClient implements PortOneClient {
             throw new BusinessException(ErrorCode.PG_REQUEST_FAILED);
         }
     }
+
     @Override
     public void cancelPayment(String portoneId, String reason) {
         cancel(portoneId, IDEMPOTENCY_KEY_PREFIX + portoneId,
@@ -100,6 +99,7 @@ public class HttpPortOneClient implements PortOneClient {
             throw new BusinessException(ErrorCode.PG_REQUEST_FAILED);
         }
     }
+
     // 이미 없는 빌링키는 삭제 목표를 이룬 것이라 성공으로 본다
     @Override
     public void deleteBillingKey(String billingKey) {
@@ -218,6 +218,7 @@ public class HttpPortOneClient implements PortOneClient {
             throw toAccessError("취소", portoneId, e);
         }
     }
+
     private boolean isAlreadyCancelled(HttpClientErrorException e) {
         try {
             PortOneErrorResponse error = e.getResponseBodyAs(PortOneErrorResponse.class);

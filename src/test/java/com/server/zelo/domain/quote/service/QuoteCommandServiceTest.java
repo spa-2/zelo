@@ -5,7 +5,6 @@ import com.server.zelo.ai.plan.MenuPlanIngredient;
 import com.server.zelo.ai.plan.MenuPlanIntent;
 import com.server.zelo.common.exception.BusinessException;
 import com.server.zelo.common.exception.ErrorCode;
-import com.server.zelo.common.monitoring.BusinessMetrics;
 import com.server.zelo.domain.inventory.service.InventoryService;
 import com.server.zelo.domain.product.entity.*;
 import com.server.zelo.domain.product.service.ProductService;
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -56,15 +54,12 @@ class QuoteCommandServiceTest {
 
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
-    @Spy
-    private BusinessMetrics businessMetrics = new BusinessMetrics(meterRegistry);
-
     @InjectMocks
     private QuoteCommandService quoteCommandService;
 
-    private final Ingredient kimchi = Ingredient.of(Category.of(Category.of("국·반찬", true), "김치·젓갈"), "김치", BaseUnit.G);
-    private final Ingredient soju = Ingredient.of(Category.of(Category.of("주류", false), "소주·전통주"), "소주", BaseUnit.ML);
     private final Ingredient egg = Ingredient.of(Category.of(Category.of("계란·유제품", true), "계란"), "계란", BaseUnit.EA);
+    private final Ingredient soju = Ingredient.of(Category.of(Category.of("주류", false), "소주·전통주"), "소주", BaseUnit.ML);
+    private final Ingredient kimchi = Ingredient.of(Category.of(Category.of("국·반찬", true), "김치·젓갈"), "김치", BaseUnit.G);
 
     @Test
     void 조건_키워드가_붙은_상품을_고르고_필요량만큼_담는다() {

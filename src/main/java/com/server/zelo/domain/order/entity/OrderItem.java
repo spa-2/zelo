@@ -67,8 +67,7 @@ public class OrderItem extends BaseTimeEntity {
     private Integer canceledQuantity;
 
     private OrderItem(Order order, Product product, String productName,
-                      String productUnit, Long unitPrice, Integer quantity,
-                      Long lineAmount) {
+                      String productUnit, Long unitPrice, Integer quantity, Long lineAmount) {
         this.order = order;
         this.product = product;
         this.quantity = quantity;
@@ -81,11 +80,8 @@ public class OrderItem extends BaseTimeEntity {
     }
 
     public static OrderItem of(Order order, Product product, String productName,
-                               String productUnit, Long unitPrice, Integer quantity,
-                               Long lineAmount) {
-
+                               String productUnit, Long unitPrice, Integer quantity, Long lineAmount) {
         OrderItem orderItem = new OrderItem(order, product, productName, productUnit, unitPrice, quantity, lineAmount);
-
         order.addOrderItem(orderItem);
         return orderItem;
     }
@@ -119,6 +115,7 @@ public class OrderItem extends BaseTimeEntity {
         this.stockState = nextStatus;
     }
 
+    // 환불 가능한 수량을 확인
     public Integer getCancelableQuantity() {
         return this.quantity - this.canceledQuantity;
     }

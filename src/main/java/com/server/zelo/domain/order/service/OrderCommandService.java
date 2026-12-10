@@ -148,7 +148,7 @@ public class OrderCommandService {
         }
     }
 
-    // Todo 트랜잭션 제거
+    @Transactional(readOnly = true)
     public CreateOrderConfirmationResponse createConfirmation(Long userId, CreateOrderConfirmationRequest request) {
         // 본인 명의 채팅방 소유 확인
         chatRoomService.getOwnedChatRoom(request.roomId(), userId);
@@ -157,8 +157,7 @@ public class OrderCommandService {
         Quote quote = quoteService.validateForOrder(request.roomId(), userId, request.quoteId());
 
         // 취소된 주문의 견적은 주문 단계에서 어차피 거부되므로 확인 정보를 발급하기 전에 막음
-        orderService.findOwnedOrderByQuoteId(userId, request.quoteId())
-                .ifPresent(this::validateNotClosed);
+        orderService.findOwnedOrderByQuoteId(userId, request.quoteId()).ifPresent(this::validateNotClosed);
 
         // 기본 배송지 조회
         GetUserAddressResponse defaultAddress = userAddressService.getUserAddresses(userId).stream()
@@ -358,7 +357,6 @@ public class OrderCommandService {
         }
     }
 
-
     @Transactional(readOnly = true)
     public PageResponse<GetOrderSummaryResponse> getMyOrders(Long userId, SearchOrderCondition condition) {
         Page<Order> orders = orderService.getMyOrders(userId, condition);
@@ -446,8 +444,8 @@ public class OrderCommandService {
         }
 
         // 신규 주문에 대해서만 구매 확인 정보를 검증
-        OrderConfirmation confirmation = orderService
-                .validateConfirmation(userId, request.quoteId(), request.confirmationId());
+        OrderConfirmation confirmation =
+                orderService.validateConfirmation(userId, request.quoteId(), request.confirmationId());
 
         // 확인 정보에 저장된 채팅방이 현재 사용자 소유인지 확인
         ChatRoom chatRoom = chatRoomService.getOwnedChatRoom(confirmation.roomId(), userId);
@@ -460,7 +458,6 @@ public class OrderCommandService {
         Map<Long, Product> productsById = validateQuoteItems(quote);
 
         User user = userService.getUser(userId);
-
         UserAddress defaultAddress = userAddressService.findDefaultAddress(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT, "기본 배송지가 없습니다."));
 
@@ -510,8 +507,7 @@ public class OrderCommandService {
         orderService.deleteConfirmationAfterCommit(request.confirmationId());
 
         return new CreateOrderResult(CreateOrderResponse.from(
-                savedOrder, savedOrder.getOrderItems(), payment.getPortoneId()),
-                true);
+                savedOrder, savedOrder.getOrderItems(), payment.getPortoneId()), true);
     }
 
     private Map<Long, Product> validateQuoteItems(Quote quote) {

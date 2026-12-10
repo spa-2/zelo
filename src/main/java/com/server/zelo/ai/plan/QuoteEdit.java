@@ -5,7 +5,7 @@ import com.server.zelo.common.exception.ErrorCode;
 import com.server.zelo.domain.product.entity.BaseUnit;
 import java.util.Map;
 
-// 견적 수정 하나. 엄격 모드는 모든 칸에 값을 넣게 해서, 그 동작에 쓰지 않는 칸은 0·빈 문자열로 받는다
+// 견적 수정 요청, LLM 엄격 모드는 모든 칸에 값을 넣기 때문에, action에 따라 쓰지 않는 칸은 아무 값(0·빈 문자열 등)으로 채워 오고 서버는 그 칸을 보지 않는다
 public record QuoteEdit(
         QuoteEditAction action,
         Long productId, // REMOVE, CHANGE_QUANTITY: 현재 견적에서 고를 상품

@@ -86,8 +86,7 @@ public class ProductService {
             return List.of();
         }
         String keywords = conditions.stream().map(Keyword::name).sorted().collect(Collectors.joining(","));
-        List<Long> ids = productRepository.findQuoteCandidateIds(jsonMapper.writeValueAsString(requiredAmounts), keywords,
-                QUOTE_CANDIDATE_LIMIT);
+        List<Long> ids = productRepository.findQuoteCandidateIds(jsonMapper.writeValueAsString(requiredAmounts), keywords, QUOTE_CANDIDATE_LIMIT);
         return productRepository.findAllWithIngredientByIdIn(ids);
     }
 

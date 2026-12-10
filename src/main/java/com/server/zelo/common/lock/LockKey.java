@@ -1,18 +1,18 @@
 package com.server.zelo.common.lock;
 
 public class LockKey {
-    private LockKey() {
-    }
 
-    // Todo 도메인이 늘어남에 따라 키 관련 필드가 많이 늘어날거라 어떻게 할지 논의 필요
+    private static final String QUOTE = "lock:quote:";
+    private static final String REFUND = "lock:refund:";
     private static final String USER_CREATE = "lock:user:create:";
-    private static final String PAYMENT_CONFIRM = "lock:payment:confirm:";
     private static final String USER_ADDRESS = "lock:user:address:";
     private static final String ORDER_CREATE = "lock:order:create:";
-    private static final String REFUND = "lock:refund:";
-    private static final String QUOTE = "lock:quote:";
     private static final String PAYMENT_RETRY = "lock:payment:retry:";
     private static final String REVIEW_SUMMARY = "lock:review:summary";
+    private static final String PAYMENT_CONFIRM = "lock:payment:confirm:";
+
+    private LockKey() {
+    }
 
     // 같은 이메일로 동시에 가입해도 중복 검사를 같이 통과하지 못하게 이메일 단위로 락을 잡음
     public static String createUser(String email) {

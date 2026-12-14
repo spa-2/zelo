@@ -21,7 +21,12 @@ public class EmailVerificationSendCommandService {
         // purpose가 늘어남에 따라 컴파일 시점에 알기 위해서 switch식 사용
         boolean compileCheck = switch (purpose) {
             case SIGNUP -> {
-               yield true;
+                // 이메일 검증과 회원가입 절차를 모두 진행 후 중복 이매알로 가입을 하지 못하면 사용자 경험이 좋지 않아 이메일 전송 전 가입여부를 확인, 대신 확인 제한을 걸어둠
+                emailVerificationCommandService.validateSignupEmailCheckLimit(remoteAddr);
+                if (userService.existsByEmail(email)) {
+                    throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+                }
+                yield true;
             }
             case PASSWORD_RESET -> {
                 emailVerificationCommandService.validatePasswordResetLimit(remoteAddr);

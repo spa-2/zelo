@@ -23,6 +23,7 @@ public class EmailVerificationRepository {
     private static final String EMAIL_SEND_COUNT = "EMAIL_SEND_COUNT:";
     private static final String EMAIL_CODE_FAILED = "EMAIL_CODE_FAILED:";
     private static final String EMAIL_PASSWORD_RESET_COUNT = "EMAIL_PASSWORD_RESET_COUNT:";
+    private static final String EMAIL_SIGNUP_CHECK_COUNT = "EMAIL_SIGNUP_CHECK_COUNT:";
 
     // 이메일별, ip별 카운터가 같은 방식(윈도우 동안 세다가 초과하면 차단 시간으로 전환)이라 스크립트를 같이 쓰고 키만 다르게 한다
     private static final RedisScript<Long> COUNT_SCRIPT = new DefaultRedisScript<>("""
@@ -174,6 +175,11 @@ public class EmailVerificationRepository {
         return increaseCount(passwordResetKey(remoteAddr), maxCount, window, block);
     }
 
+    // 회원가입 전 이메일 중복 확인도 가입 여부를 응답으로 알려 주므로 같은 방식으로 세되, 비밀번호 재설정 한도를 소모하지 않게 키를 분리한다
+    public long increaseSignupCheckCount(String remoteAddr, int maxCount, Duration window, Duration block) {
+        return increaseCount(signupCheckKey(remoteAddr), maxCount, window, block);
+    }
+
     private long increaseCount(String key, int maxCount, Duration window, Duration block) {
         return stringRedisTemplate.execute(
                 COUNT_SCRIPT,
@@ -207,6 +213,11 @@ public class EmailVerificationRepository {
     // ip당 비밀번호 재설정 요청 횟수
     private String passwordResetKey(String remoteAddr) {
         return EMAIL_PASSWORD_RESET_COUNT + hash(remoteAddr);
+    }
+
+    // ip당 회원가입 이메일 중복 확인 횟수
+    private String signupCheckKey(String remoteAddr) {
+        return EMAIL_SIGNUP_CHECK_COUNT + hash(remoteAddr);
     }
 
     // ip당 메일 전송 횟수

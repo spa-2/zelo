@@ -38,14 +38,11 @@ import static org.mockito.Mockito.never;
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationCommandServiceTest {
 
-    private static final String EMAIL = "jieun@example.com";
     private static final String IP = "203.0.113.7";
-    private static final EmailVerificationPurpose PURPOSE = EmailVerificationPurpose.SIGNUP;
+    private static final String EMAIL = "jieun@example.com";
     private static final Duration COOLDOWN = Duration.ofSeconds(60);
     private static final Duration CODE_TTL = Duration.ofMinutes(5);
-
-    @InjectMocks
-    private EmailVerificationCommandService emailVerificationCommandService;
+    private static final EmailVerificationPurpose PURPOSE = EmailVerificationPurpose.SIGNUP;
 
     @Mock
     private EmailSender emailSender;
@@ -58,6 +55,9 @@ class EmailVerificationCommandServiceTest {
 
     @Mock
     private EmailVerificationRepository emailVerificationRepository;
+
+    @InjectMocks
+    private EmailVerificationCommandService emailVerificationCommandService;
 
     @Test
     void 정상_요청이면_코드를_저장한_뒤_메일을_발송한다() {
@@ -268,6 +268,32 @@ class EmailVerificationCommandServiceTest {
                 .isInstanceOfSatisfying(RateLimitExceededException.class, exception -> {
                     assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_PASSWORD_RESET_REQUESTS);
                     assertThat(exception.getRetryAfterSeconds()).isEqualTo(300L); // 차단 시간(5분)
+                });
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 3, 5})
+    void 가입_이메일_중복_확인이_5회_이하이면_통과한다(long count) {
+        // given
+        given(emailVerificationRepository.increaseSignupCheckCount(
+                IP, 5, Duration.ofSeconds(60), Duration.ofMinutes(5))).willReturn(count);
+
+        // when & then
+        assertThatCode(() -> emailVerificationCommandService.validateSignupEmailCheckLimit(IP))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void 가입_이메일_중복_확인이_5회를_넘으면_차단_시간과_함께_예외가_발생한다() {
+        // given
+        given(emailVerificationRepository.increaseSignupCheckCount(
+                IP, 5, Duration.ofSeconds(60), Duration.ofMinutes(5))).willReturn(6L);
+
+        // when & then
+        assertThatThrownBy(() -> emailVerificationCommandService.validateSignupEmailCheckLimit(IP))
+                .isInstanceOfSatisfying(RateLimitExceededException.class, exception -> {
+                    assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_SIGNUP_EMAIL_CHECKS);
+                    assertThat(exception.getRetryAfterSeconds()).isEqualTo(300L);
                 });
     }
 

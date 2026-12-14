@@ -21,10 +21,10 @@ public record MenuPlan(
         List<String> unmatchedConditions // 키워드로 표현할 수 없는 조건. 버리지 않고 사용자 말 그대로 둔다
 ) {
 
+    private static final long NO_BUDGET = 0L;
     private static final int MIN_SERVINGS = 1;
     private static final int MAX_SERVINGS = 20;
     private static final int MAX_INGREDIENTS = 20;
-    private static final long NO_BUDGET = 0L;
 
     public MenuPlan {
         // OpenAI 엄격 모드(Structured Outputs)는 모든 칸에 값을 넣게 해서 "예산 없음"을 null로 받을 수 없다.

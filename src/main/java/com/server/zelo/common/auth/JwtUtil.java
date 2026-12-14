@@ -52,7 +52,7 @@ public class JwtUtil {
     }
 
     // Bearer 접두사는 안 붙이고 순수 토큰만 반환함 (헤더에 담을 때 붙임)
-    private String createToken(Long id, UserRole role , long tokenTime, String type) {
+    private String createToken(Long id, UserRole role, long tokenTime, String type) {
         Date date = new Date();
 
         return Jwts.builder()

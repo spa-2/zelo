@@ -13,14 +13,9 @@ import java.util.List;
 @Repository
 public class RefreshTokenRepository {
 
-    private final HashUtil hashUtil;
-    private final Duration refreshTokenTtl;
-    private final StringRedisTemplate stringRedisTemplate;
-
     private static final String REFRESH_KEY_PREFIX = "refresh:";
     private static final String ROTATED_KEY_PREFIX = "refresh:rotated:";
     private static final String SUPERSEDED_KEY_PREFIX = "refresh:superseded:";
-
     // 길면 탈취된 직전 토큰을 탈취로 보지 않는 시간이 길어지고, 너무 짧으면 동시 요청이 세션 삭제로 이어져서 짧게 둠
     private static final Duration ROTATED_MARKER_TTL = Duration.ofSeconds(10);
 
@@ -45,8 +40,10 @@ public class RefreshTokenRepository {
     private static final RedisScript<Long> SAVE_SCRIPT = new DefaultRedisScript<>("""
             -- 덮어쓰기 전의 현재 토큰 해시를 읽어 둠 (없으면 false)
             local previous = redis.call('GET', KEYS[1])
+            
             -- 교체한다: 현재 토큰을 새 토큰 해시로 덮어씀
             redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+            
             -- 이전 토큰이 있고 새 토큰과 다를 때만 superseded로 기록한다 (다른 기기 로그인으로 밀려난 토큰)
             -- 같은 값이면 현재 토큰이 superseded로 기록되어 나중에 탈취가 다른 기기 로그인으로 오판되므로 제외함
             if previous and previous ~= ARGV[1] then
@@ -54,6 +51,10 @@ public class RefreshTokenRepository {
             end
             return 1
             """, Long.class);
+
+    private final HashUtil hashUtil;
+    private final Duration refreshTokenTtl;
+    private final StringRedisTemplate stringRedisTemplate;
 
     // TTL을 토큰 만료 시간과 맞춰야 만료된 토큰이 Redis에 남지 않음
     public RefreshTokenRepository(StringRedisTemplate stringRedisTemplate,

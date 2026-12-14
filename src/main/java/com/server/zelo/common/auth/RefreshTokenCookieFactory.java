@@ -10,9 +10,10 @@ import java.time.Duration;
 @Component
 public class RefreshTokenCookieFactory {
 
-    private final Long refreshTokenExpiration;
     public static final String REFRESH_TOKEN_COOKIE = "refreshToken";
     public static final String REFRESH_TOKEN_COOKIE_PATH = "/api/auth/reissue";
+
+    private final Long refreshTokenExpiration;
 
     public RefreshTokenCookieFactory(@Value("${jwt.refresh-expiration}") Long refreshTokenExpiration) {
         this.refreshTokenExpiration = refreshTokenExpiration;

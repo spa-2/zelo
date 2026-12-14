@@ -38,8 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 public class CacheConfig implements CachingConfigurer {
 
     public static final String CATEGORIES = "categories";
-    public static final String INGREDIENT_UNITS = "ingredientUnits";
     public static final String PRODUCT_DETAIL = "productDetail";
+    public static final String INGREDIENT_UNITS = "ingredientUnits";
 
     // 카테고리·재료는 바꾸는 API가 없어서 시드나 DB를 직접 바꿨을 때만 이 시간 뒤에 반영됨
     // 상품 상세는 관리자 API에서 바꿀 때 바로 지움

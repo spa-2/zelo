@@ -149,53 +149,71 @@ public class ResilientLlmGateway implements LlmGateway {
     // 채팅 메시지 안의 호출이면 시도마다 메시지에 남은 시간(LlmTimeBudget)을 보고 기다릴 시간을 정한다
     private <T> LlmResult<T> call(LlmOperation operation, String requestModel, Supplier<LlmResult<T>> request) {
         AtomicInteger attemptNumber = new AtomicInteger();
-        Callable<LlmResult<T>> logged = () -> {
-            // 남은 시간이 부족하면 서킷 브레이커에 닿기 전에 멈춘다. OpenAI에 보내지 않은 시도라 서킷이 세지 않게 한다
-            Duration attemptTimeout = llmTimeBudget.attemptTimeout(timeout)
-                    .orElseThrow(() -> skipAttempt(operation));
 
-            // (가) 시도 1번 = 다른 스레드에서 실행하고, 정한 시간만 기다린다.
-            Callable<LlmResult<T>> attempt =
-                    () -> limitTime(operation, attemptTimeout,
-                        () -> executorService.submit(
-                            () -> businessMetrics.track(
-                                    "zelo.llm.inflight",
-                                    () -> {
-                                        businessMetrics.count(BusinessMetric.LLM_EXECUTION_STARTED, "operation", operation.name());
-                                        return request.get();
-                                    },
-                                    "operation",
-                                    operation.name()
-                            )
-                        )
-                    );
+        // 1. 한 번의 시도에 대한 흐름 정의 (시간체크 -> 서킷 -> 실행 -> 로그)
+        Callable<LlmResult<T>> singleAttempt = () -> executeSingleAttempt(operation, requestModel, attemptNumber, request);
 
-            // (나) 그 시도를 서킷 브레이커로 감싼다.
-            Callable<LlmResult<T>> guarded = CircuitBreaker.decorateCallable(circuitBreaker, attempt);
-
-            // 재시도 안쪽·서킷 바깥에서 기록해, 시도마다 한 줄씩 남고 서킷에 막힌 호출도 남는다
-            return logAttempt(operation, requestModel, attemptNumber.incrementAndGet(), guarded);
-        };
-        long start = System.nanoTime(); // [모니터링] zelo.llm.call 시간 측정 시작
+        long start = System.nanoTime();
         try {
-            // (다) 그걸 다시 재시도로 감싸서 실행한다.
-            LlmResult<T> result = Retry.decorateCallable(retry, logged).call();
+            // 2. 재시도로 감싸서 실행
+            LlmResult<T> result = Retry.decorateCallable(retry, singleAttempt).call();
             recordElapsed(BusinessMetric.LLM_CALL, operation, start, SUCCESS); // [모니터링]
             return result;
         } catch (Exception e) {
-            // (라) 끝내 실패하면 우리 프로젝트 예외로 바꿔 던진다.
-            if (e instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
-            }
-            // 시도마다 한 줄 로그는 이미 남겼다. BusinessException에는 원인 예외를 담을 수 없어,
-            // 알 수 없는 오류만 원인을 찾을 수 있게 여기서 스택을 남긴다
-            ErrorCode errorCode = LlmErrorClassifier.classify(e);
-            recordElapsed(BusinessMetric.LLM_CALL, operation, start, errorCode.getCode()); // [모니터링]
-            if (errorCode == ErrorCode.AI_RESPONSE_FAILED) {
-                log.warn("LLM 호출 실패 원인: {}", errorCode.getCode(), e);
-            }
-            throw new BusinessException(errorCode);
+            // 3. 최종 실패 처리
+            throw handleFailure(operation, start, e);
         }
+    }
+
+    private <T> LlmResult<T> executeSingleAttempt(
+            LlmOperation operation,
+            String requestModel,
+            AtomicInteger attemptNumber,
+            Supplier<LlmResult<T>> request
+    ) throws Exception {
+        // 남은 시간이 부족하면 서킷 브레이커에 닿기 전에 멈춘다. OpenAI에 보내지 않은 시도라 서킷이 세지 않게 한다
+        Duration attemptTimeout = llmTimeBudget.attemptTimeout(timeout)
+                .orElseThrow(() -> skipAttempt(operation));
+
+        Callable<LlmResult<T>> attempt = () -> executeWithTimeoutAndMetrics(operation, attemptTimeout, request);
+        Callable<LlmResult<T>> guarded = CircuitBreaker.decorateCallable(circuitBreaker, attempt);
+
+        // 재시도 안쪽·서킷 바깥에서 기록해, 시도마다 한 줄씩 남고 서킷에 막힌 호출도 남는다
+        return logAttempt(operation, requestModel, attemptNumber.incrementAndGet(), guarded);
+    }
+
+    // 타임아웃 + 별도 스레드 + 메트릭 측정 분리
+    private <T> LlmResult<T> executeWithTimeoutAndMetrics(
+            LlmOperation operation,
+            Duration attemptTimeout,
+            Supplier<LlmResult<T>> request
+    ) throws Exception {
+        return limitTime(operation, attemptTimeout, () -> executorService.submit(() ->
+                businessMetrics.track(
+                        "zelo.llm.inflight",
+                        () -> {
+                            businessMetrics.count(BusinessMetric.LLM_EXECUTION_STARTED, "operation", operation.name());
+                            return request.get();
+                        },
+                        "operation",
+                        operation.name()
+                )
+        ));
+    }
+
+    // 예외 변환 및 로깅 분리
+    private BusinessException handleFailure(LlmOperation operation, long start, Exception e) {
+        if (e instanceof InterruptedException) {
+            Thread.currentThread().interrupt();
+        }
+        ErrorCode errorCode = LlmErrorClassifier.classify(e);
+        recordElapsed(BusinessMetric.LLM_CALL, operation, start, errorCode.getCode()); // [모니터링]
+        // 시도마다 한 줄 로그는 이미 남겼다. BusinessException에는 원인 예외를 담을 수 없어,
+        // 알 수 없는 오류만 원인을 찾을 수 있게 여기서 스택을 남긴다
+        if (errorCode == ErrorCode.AI_RESPONSE_FAILED) {
+            log.warn("LLM 호출 실패 원인: {}", errorCode.getCode(), e);
+        }
+        return new BusinessException(errorCode);
     }
 
     // 시도당 제한 그대로 기다리면 빈으로 등록한 TimeLimiter를 써서 resilience4j 시간 초과 지표에 남긴다.

@@ -242,7 +242,7 @@ class UserServiceTest {
         given(passwordEncoder.encode("NewPass1!")).willReturn("newEncoded");
 
         // when
-        userService.resetPassword(user, "NewPass1!");
+        userService.resetPassword(user.getId(), "NewPass1!");
 
         // then 평문이 저장되면 안 됨
         assertThat(user.getPassword()).isEqualTo("newEncoded");

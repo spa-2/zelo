@@ -7,14 +7,17 @@ import com.server.zelo.domain.user.entity.User;
 import com.server.zelo.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Transactional
     public User createUser(String email, String password, String name, String phoneNumber) {
         // 서비스를 직접 호출해도 대소문자만 다른 이메일이 중복 가입되지 않게 여기서도 정규화함
         String normalizedEmail = User.normalizeEmail(email);
@@ -27,6 +30,7 @@ public class UserService {
         return userRepository.save(User.of(normalizedEmail, passwordEncoder.encode(password), name, phoneNumber));
     }
 
+    @Transactional
     public User createSocialUser(String email, String name, String phoneNumber) {
         String normalizedEmail = User.normalizeEmail(email);
 
@@ -69,7 +73,10 @@ public class UserService {
                 orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
-    public void resetPassword(User user,String password) {
+    @Transactional
+    public void resetPassword(Long userId,String password) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
         user.changePassword(passwordEncoder.encode(password));
     }
 }

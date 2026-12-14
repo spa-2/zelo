@@ -125,7 +125,7 @@ public class UserCommandService {
         }
 
         // 패스워드 변경(초기화)
-        userService.resetPassword(user,request.password());
+        userService.resetPassword(user.getId(),request.password());
 
         // 리프레시 토큰 폐기
         refreshTokenService.deleteRefreshToken(user.getId());

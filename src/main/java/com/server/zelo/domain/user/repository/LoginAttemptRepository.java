@@ -38,7 +38,7 @@ public class LoginAttemptRepository {
     private final StringRedisTemplate stringRedisTemplate;
 
     public AttemptResult increment(String email, String remoteAddr, int maxAttempts, Duration lock, Duration window) {
-        List result = stringRedisTemplate.execute(
+        List<?> result = stringRedisTemplate.execute(
                 LOGIN_ATTEMPT_SCRIPT,
                 List.of(getKey(email, remoteAddr)), // key
                 String.valueOf(window.toSeconds()), // argv 1

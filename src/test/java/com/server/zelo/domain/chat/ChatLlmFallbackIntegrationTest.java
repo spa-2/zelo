@@ -17,6 +17,7 @@ import com.server.zelo.domain.chat.repository.ChatRoomRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -220,6 +221,7 @@ class ChatLlmFallbackIntegrationTest {
     private ResultActions send(Long roomId, String text) throws Exception {
         return mockMvc.perform(post("/api/chat/rooms/{roomId}/messages", roomId)
                 .header("Authorization", bearer())
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"" + text + "\"}"));
     }

@@ -11,6 +11,7 @@ import com.server.zelo.ai.prompt.QuoteExplainPrompt;
 import com.server.zelo.domain.chat.entity.ChatMessage;
 import com.server.zelo.domain.product.entity.BaseUnit;
 import com.server.zelo.domain.product.entity.Keyword;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -72,6 +73,11 @@ public class FakeLlmGateway implements LlmGateway {
     }
 
     private record IntentKeywords(MenuPlanIntent intent, List<String> keywords) {
+    }
+
+    @PostConstruct
+    void warn() {
+        log.warn("FakeLlmGateway 활성화, 운영 환경이라면 절대 사용 금지");
     }
 
     @Override

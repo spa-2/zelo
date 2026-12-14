@@ -240,6 +240,7 @@ class UserServiceTest {
         // given
         User user = User.of("test@example.com", "oldEncoded", "홍길동", "010-1234-5678");
         given(passwordEncoder.encode("NewPass1!")).willReturn("newEncoded");
+        given(userRepository.findById(any())).willReturn(Optional.of(user));
 
         // when
         userService.resetPassword(user.getId(), "NewPass1!");

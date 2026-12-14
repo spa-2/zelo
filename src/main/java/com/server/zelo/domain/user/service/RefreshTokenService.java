@@ -30,7 +30,7 @@ public class RefreshTokenService {
         }
     }
 
-    // 판단 순서: 현재 토큰과 일치(교체) → 다른 기기 로그인으로 낡아진 토큰 → 저장된 토큰 없음 → 방금 교체된 토큰 → 그 외(교체된 토큰의 재사용)
+    // 판단 순서: 현재 토큰과 일치(교체) → 방금 교체된 토큰 → 다른 기기 로그인으로 낡아진 토큰 → 저장된 토큰 없음 → 그 외(교체된 토큰의 재사용)
     public void rotateToken(Long userId, String receivedRefreshToken, String newRefreshToken) {
         // 확인과 교체를 한 번에 처리해서 그 사이에 로그인이나 로그아웃이 끼어들어도 덮어쓰지 않음
         if (refreshTokenRepository.rotateIfMatches(userId, receivedRefreshToken, newRefreshToken)) {

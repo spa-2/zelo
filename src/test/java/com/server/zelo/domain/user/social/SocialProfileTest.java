@@ -65,6 +65,31 @@ class SocialProfileTest {
                 .isEqualTo(ErrorCode.SOCIAL_EMAIL_REQUIRED);
     }
 
+    @Test
+    void 이메일이_50자이면_가입_검증을_통과한다() {
+        // given
+        String email = "a".repeat(40) + "@gmail.com";
+
+        // when & then
+        assertThat(email).hasSize(50);
+        assertThatCode(profile(email, true, "지은")::validateForSignup).doesNotThrowAnyException();
+    }
+
+    // 잘라서 저장하면 다른 주소가 되거나 다른 사용자의 이메일과 충돌함
+    @Test
+    void 이메일이_50자를_넘으면_자르지_않고_가입_검증에_실패한다() {
+        // given
+        String email = "a".repeat(41) + "@gmail.com";
+        SocialProfile profile = profile(email, true, "지은");
+
+        // when & then
+        assertThat(profile.email()).isEqualTo(email);
+        assertThatThrownBy(profile::validateForSignup)
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.SOCIAL_EMAIL_TOO_LONG);
+    }
+
     // 이미 가입한 사용자는 이메일이 없어도 로그인되어야 해서, 가입 조건을 프로필을 만들 때 강제하면 안 됨
     @Test
     void 이메일이_없는_프로필도_만들_수_있다() {

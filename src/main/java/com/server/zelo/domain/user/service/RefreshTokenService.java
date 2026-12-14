@@ -37,6 +37,12 @@ public class RefreshTokenService {
             return;
         }
 
+        // 동시 요청이나 응답 유실 후 재시도일 수 있어서 세션은 지키고 새 토큰도 내주지 않음 (내주면 탈취된 토큰으로도 새 토큰을 받게 됨)
+        if (refreshTokenRepository.isRotated(receivedRefreshToken)) {
+            log.warn("방금 교체된 리프레시 토큰으로 재요청 userId={}", userId);
+            throw new BusinessException(ErrorCode.TOKEN_ALREADY_ROTATED);
+        }
+
         // 본인이 다른 기기에서 로그인한 것이라서 새 기기의 세션은 지키고 안내만 함
         if (refreshTokenRepository.isSuperseded(receivedRefreshToken)) {
             throw new BusinessException(ErrorCode.LOGGED_IN_ELSEWHERE);
@@ -45,12 +51,6 @@ public class RefreshTokenService {
         // 로그아웃했거나 재사용 감지로 삭제가 된 토큰으로 재발급 요청을 한 경우
         if (!refreshTokenRepository.exists(userId)) {
             throw new BusinessException(ErrorCode.INVALID_TOKEN);
-        }
-
-        // 동시 요청이나 응답 유실 후 재시도일 수 있어서 세션은 지키고 새 토큰도 내주지 않음 (내주면 탈취된 토큰으로도 새 토큰을 받게 됨)
-        if (refreshTokenRepository.isRotated(receivedRefreshToken)) {
-            log.warn("방금 교체된 리프레시 토큰으로 재요청 userId={}", userId);
-            throw new BusinessException(ErrorCode.TOKEN_ALREADY_ROTATED);
         }
 
         // 로그인으로 말려난 (superseded)도 아니고, 재발급 후 밀려나서 방금 교체된 (rotated)도 아닌 토큰이 들어온 경우로 탈취 가능성이 높기 때문에 현재 로그인한 사용자의 토큰도 삭제함(재 로그인 유도)

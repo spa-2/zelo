@@ -10,6 +10,7 @@ import com.server.zelo.domain.payment.entity.Payment;
 import com.server.zelo.domain.payment.repository.PaymentRepository;
 import com.server.zelo.domain.portone.entity.PortOneCancellationStatus;
 import com.server.zelo.domain.portone.entity.PortOnePaymentStatus;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,12 +19,11 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
-
 @Slf4j
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "zelo.portone.mode", havingValue = "fake")
-public class MockPortOneClient implements PortOneClient {
+public class FakePortOneClient implements PortOneClient {
 
     private final PaymentRepository paymentRepository;
 
@@ -37,6 +37,11 @@ public class MockPortOneClient implements PortOneClient {
 
     @Value("${zelo.portone.fake-cancel-delay:0ms}")
     private Duration fakeCancelDelay = Duration.ZERO;
+
+    @PostConstruct
+    void warn() {
+        log.warn("FakePortOneClient 활성화, 운영 환경이라면 절대 사용 금지");
+    }
 
     @Override
     public PortOnePayment getPayment(String portoneId) {

@@ -14,6 +14,14 @@ spring:
         transcription: none
       moderation: none
 
+# CI 로그가 너무 길어 실패 원인을 찾기 어려워서 WARN 이상만 남긴다. application.yaml이 SQL, 바인딩, LLM 요청·응답 로그를 켜 두므로 그 로거도 같이 덮어쓴다
+logging:
+  level:
+    root: warn
+    org.hibernate.SQL: warn
+    org.hibernate.orm.jdbc.bind: warn
+    org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor: warn
+
 zelo:
   llm:
     mode: fake

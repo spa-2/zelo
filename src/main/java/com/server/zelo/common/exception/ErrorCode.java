@@ -128,6 +128,8 @@ public enum ErrorCode {
     SOCIAL_PROVIDER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "AUTH_013", "소셜 로그인 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요."),
     TOO_MANY_LOGIN_ATTEMPTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_014", "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요"),
     TOO_MANY_PASSWORD_RESET_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_015", "비밀번호 재설정 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
+    TOO_MANY_SIGNUP_EMAIL_CHECKS(HttpStatus.TOO_MANY_REQUESTS, "AUTH_016", "이메일 가입 여부 확인 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
+    SOCIAL_EMAIL_TOO_LONG(HttpStatus.BAD_REQUEST, "AUTH_017", "이메일이 너무 길어 가입할 수 없습니다. 다른 계정으로 시도해 주세요."),
 
     // mail
     TOO_MANY_MAIL_SEND(HttpStatus.TOO_MANY_REQUESTS, "MAIL_001", "인증 메일 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),

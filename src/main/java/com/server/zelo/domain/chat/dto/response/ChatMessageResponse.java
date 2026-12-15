@@ -18,15 +18,6 @@ public record ChatMessageResponse(
         LocalDateTime createdAt
 ) {
 
-    public static ChatMessageResponse from(ChatMessage chatMessage) {
-        return from(chatMessage, null);
-    }
-
-    // 방금 저장한 견적 카드는 방의 현재 견적이라 ACTIVE다
-    public static ChatMessageResponse fromNewQuoteCard(ChatMessage chatMessage) {
-        return from(chatMessage, QuoteCardStatus.ACTIVE);
-    }
-
     public static ChatMessageResponse from(ChatMessage chatMessage, QuoteCardStatus quoteCardStatus) {
         return new ChatMessageResponse(
                 chatMessage.getId(),
@@ -36,6 +27,15 @@ public record ChatMessageResponse(
                 quoteCardStatus,
                 false,
                 chatMessage.getCreatedAt());
+    }
+
+    // 방금 저장한 견적 카드는 방의 현재 견적이라 ACTIVE다
+    public static ChatMessageResponse fromNewQuoteCard(ChatMessage chatMessage) {
+        return from(chatMessage, QuoteCardStatus.ACTIVE);
+    }
+
+    public static ChatMessageResponse from(ChatMessage chatMessage) {
+        return from(chatMessage, null);
     }
 
     public ChatMessageResponse withQuoteCardStatus(QuoteCardStatus quoteCardStatus) {

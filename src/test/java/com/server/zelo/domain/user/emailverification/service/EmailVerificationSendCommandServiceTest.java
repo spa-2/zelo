@@ -26,11 +26,8 @@ import static org.mockito.Mockito.never;
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationSendCommandServiceTest {
 
-    private static final String EMAIL = "jieun@example.com";
     private static final String REMOTE_ADDR = "127.0.0.1";
-
-    @InjectMocks
-    private EmailVerificationSendCommandService emailVerificationSendCommandService;
+    private static final String EMAIL = "jieun@example.com";
 
     @Mock
     private UserService userService;
@@ -38,17 +35,65 @@ class EmailVerificationSendCommandServiceTest {
     @Mock
     private EmailVerificationCommandService emailVerificationCommandService;
 
+    @InjectMocks
+    private EmailVerificationSendCommandService emailVerificationSendCommandService;
+
     @Test
-    void 회원가입_목적이면_회원을_조회하지_않고_바로_전송한다() {
+    void 회원가입_목적이고_가입되지_않은_이메일이면_전송한다() {
+        // given
+        given(userService.existsByEmail(EMAIL)).willReturn(false);
+
         // when
         emailVerificationSendCommandService.sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR);
 
-        // then 가입 대상은 아직 회원이 아니라서 조회하면 항상 실패함
-        then(userService).shouldHaveNoInteractions();
-        // 재설정용 한도를 가입 요청이 소모하면 안 됨
+        // then 재설정용 한도를 가입 요청이 소모하면 안 됨
         then(emailVerificationCommandService).should(never()).validatePasswordResetLimit(anyString());
         then(emailVerificationCommandService).should()
                 .sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR);
+    }
+
+    @Test
+    void 회원가입_목적인데_이미_가입된_이메일이면_예외가_발생하고_전송하지_않는다() {
+        // given 소셜 가입자도 계정이 있으므로 같은 조회로 걸러진다
+        given(userService.existsByEmail(EMAIL)).willReturn(true);
+
+        // when & then
+        assertThatThrownBy(() ->
+                emailVerificationSendCommandService.sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.DUPLICATE_EMAIL));
+        then(emailVerificationCommandService).should(never()).sendEmail(anyString(), any(), anyString());
+    }
+
+    @Test
+    void 회원가입_목적이면_가입_여부를_조회하기_전에_중복_확인_횟수를_먼저_센다() {
+        // given
+        given(userService.existsByEmail(EMAIL)).willReturn(false);
+
+        // when
+        emailVerificationSendCommandService.sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR);
+
+        // then 조회가 먼저면 이미 가입된 이메일 대입이 한도 없이 가능해짐
+        InOrder inOrder = inOrder(emailVerificationCommandService, userService);
+        inOrder.verify(emailVerificationCommandService).validateSignupEmailCheckLimit(REMOTE_ADDR);
+        inOrder.verify(userService).existsByEmail(EMAIL);
+        inOrder.verify(emailVerificationCommandService)
+                .sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR);
+    }
+
+    @Test
+    void 회원가입_이메일_중복_확인_한도를_넘으면_회원을_조회하지_않고_전송하지_않는다() {
+        // given
+        willThrow(new RateLimitExceededException(ErrorCode.TOO_MANY_SIGNUP_EMAIL_CHECKS, 300L))
+                .given(emailVerificationCommandService).validateSignupEmailCheckLimit(REMOTE_ADDR);
+
+        // when & then
+        assertThatThrownBy(() ->
+                emailVerificationSendCommandService.sendEmail(EMAIL, EmailVerificationPurpose.SIGNUP, REMOTE_ADDR))
+                .isInstanceOfSatisfying(RateLimitExceededException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_SIGNUP_EMAIL_CHECKS));
+        then(userService).shouldHaveNoInteractions();
+        then(emailVerificationCommandService).should(never()).sendEmail(anyString(), any(), anyString());
     }
 
     @Test

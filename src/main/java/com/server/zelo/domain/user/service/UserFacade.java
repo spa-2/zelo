@@ -16,9 +16,8 @@ import org.springframework.stereotype.Component;
 public class UserFacade {
 
     private final UserCommandService userCommandService;
-    private final LockDistributeService lockDistributeService;
     private final UserAddressService userAddressService;
-
+    private final LockDistributeService lockDistributeService;
 
     // @Transactional은 Command에 있고, 락이 커밋 이후에 풀리도록 Facade에서는 락만 검
     public CreateUserResponse createUserWithAddress(CreateUserRequest request) {

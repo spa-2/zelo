@@ -13,18 +13,31 @@ import org.springframework.stereotype.Component;
 @Component
 public class LlmTimeBudget {
 
-    // System.nanoTime() 기준 마감 시각. 벽시계(Instant)는 시간 동기화로 앞뒤로 움직일 수 있어 쓰지 않는다
-    private final ThreadLocal<Long> deadline = new ThreadLocal<>();
     private final Duration budget;
     private final Duration minAttempt;
+    // System.nanoTime() 기준 마감 시각. 벽시계(Instant)는 시간 동기화로 앞뒤로 움직일 수 있어 쓰지 않는다
+    private final ThreadLocal<Long> deadline = new ThreadLocal<>();
 
-    public LlmTimeBudget(@Value("${zelo.llm.time-budget.total}") Duration budget,
-                         @Value("${zelo.llm.time-budget.min-attempt}") Duration minAttempt) {
+    public LlmTimeBudget(
+            @Value("${zelo.llm.time-budget.total}")
+            Duration budget,
+
+            @Value("${zelo.llm.time-budget.min-attempt}")
+            Duration minAttempt
+    ) {
         if (minAttempt.isNegative() || budget.compareTo(minAttempt) <= 0) {
             throw new IllegalArgumentException("시간 예산은 시도 최소 시간보다 길어야 합니다: budget=" + budget + ", minAttempt=" + minAttempt);
         }
         this.budget = budget;
         this.minAttempt = minAttempt;
+    }
+
+    // 메시지의 시간 예산 때문에 시도하지 못했거나 짧게 끊은 시도. 응답 코드는 시간 초과(AI_002)와 같다.
+    // OpenAI가 느리다는 증거가 아니라 우리 예산이 바닥난 것이라 서킷 브레이커 실패로 세지 않는다(LlmErrorClassifier)
+    public static final class ExceededException extends RuntimeException {
+        public ExceededException(String message) {
+            super(message, null, false, false);
+        }
     }
 
     // work 안의 LLM 호출이 모두 같은 마감 시각을 나눠 쓴다. 요청 스레드는 재사용되므로 끝나면 반드시 지운다.
@@ -71,12 +84,4 @@ public class LlmTimeBudget {
         return Optional.of(Duration.ofNanos(Math.max(0, end - System.nanoTime())));
     }
 
-    // 메시지의 시간 예산 때문에 시도하지 못했거나 짧게 끊은 시도. 응답 코드는 시간 초과(AI_002)와 같다.
-    // OpenAI가 느리다는 증거가 아니라 우리 예산이 바닥난 것이라 서킷 브레이커 실패로 세지 않는다(LlmErrorClassifier)
-    public static final class ExceededException extends RuntimeException {
-
-        public ExceededException(String message) {
-            super(message, null, false, false);
-        }
-    }
 }

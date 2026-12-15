@@ -240,9 +240,10 @@ class UserServiceTest {
         // given
         User user = User.of("test@example.com", "oldEncoded", "홍길동", "010-1234-5678");
         given(passwordEncoder.encode("NewPass1!")).willReturn("newEncoded");
+        given(userRepository.findById(any())).willReturn(Optional.of(user));
 
         // when
-        userService.resetPassword(user, "NewPass1!");
+        userService.resetPassword(user.getId(), "NewPass1!");
 
         // then 평문이 저장되면 안 됨
         assertThat(user.getPassword()).isEqualTo("newEncoded");

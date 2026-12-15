@@ -398,7 +398,7 @@ class UserCommandServiceTest {
         InOrder inOrder = inOrder(emailVerificationService, userService, refreshTokenService);
         inOrder.verify(emailVerificationService)
                 .consumeTicket("jieun@example.com", TICKET, EmailVerificationPurpose.PASSWORD_RESET);
-        inOrder.verify(userService).resetPassword(user, "NewPass1!");
+        inOrder.verify(userService).resetPassword(user.getId(), "NewPass1!");
         inOrder.verify(refreshTokenService).deleteRefreshToken(1L);
         then(businessMetrics).should().count(BusinessMetric.USER_PASSWORD_RESET);
     }
@@ -428,7 +428,7 @@ class UserCommandServiceTest {
         assertThatThrownBy(() -> userCommandService.validateResetPassword(resetPasswordRequest("NewPass1!", "NewPass1!")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.EMAIL_VERIFICATION_REQUIRED));
-        then(userService).should(never()).resetPassword(any(User.class), anyString());
+        then(userService).should(never()).resetPassword(anyLong(), anyString());
         then(refreshTokenService).shouldHaveNoInteractions();
     }
 
@@ -442,7 +442,7 @@ class UserCommandServiceTest {
         assertThatThrownBy(() -> userCommandService.validateResetPassword(resetPasswordRequest("NewPass1!", "NewPass1!")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.MEMBER_NOT_FOUND));
-        then(userService).should(never()).resetPassword(any(User.class), anyString());
+        then(userService).should(never()).resetPassword(anyLong(), anyString());
         then(refreshTokenService).shouldHaveNoInteractions();
     }
 
@@ -456,7 +456,7 @@ class UserCommandServiceTest {
         assertThatThrownBy(() -> userCommandService.validateResetPassword(resetPasswordRequest("NewPass1!", "NewPass1!")))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.SOCIAL_ACCOUNT_USER));
-        then(userService).should(never()).resetPassword(any(User.class), anyString());
+        then(userService).should(never()).resetPassword(anyLong(), anyString());
         then(refreshTokenService).shouldHaveNoInteractions();
     }
 

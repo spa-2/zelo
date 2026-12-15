@@ -39,6 +39,7 @@ public class ChatIdempotencyService {
         if (!chatIdempotencyRepository.saveIfAbsent(userId, idempotencyKey, ChatIdempotencyRecord.processing(requestHash))) {
             return replay(userId, idempotencyKey, requestHash, firstResponse);
         }
+
         countIdempotency("FIRST");
 
         AtomicBoolean committed = new AtomicBoolean();

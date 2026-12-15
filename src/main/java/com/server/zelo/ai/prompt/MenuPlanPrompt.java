@@ -19,10 +19,10 @@ import org.springframework.util.StringUtils;
 public class MenuPlanPrompt {
 
     private static final String NO_CURRENT_MENU = "없음";
-    private static final String EXPIRED_MENU_FORMAT = "없음 (앞에서 만든 %s 견적은 시간이 지나 만료됨)";
     private static final String KEYWORDS_PLACEHOLDER = "{{KEYWORDS}}";
     private static final String INGREDIENTS_PLACEHOLDER = "{{INGREDIENTS}}";
     private static final String CURRENT_MENU_PLACEHOLDER = "{{CURRENT_MENU}}";
+    private static final String EXPIRED_MENU_FORMAT = "없음 (앞에서 만든 %s 견적은 시간이 지나 만료됨)";
 
     private final String template;
 
@@ -43,18 +43,18 @@ public class MenuPlanPrompt {
                 .replace(CURRENT_MENU_PLACEHOLDER, currentMenu(currentMenuName, expiredMenuName));
     }
 
-    private static String currentMenu(String currentMenuName, String expiredMenuName) {
-        if (StringUtils.hasText(currentMenuName)) {
-            return currentMenuName;
-        }
-        return StringUtils.hasText(expiredMenuName) ? EXPIRED_MENU_FORMAT.formatted(expiredMenuName) : NO_CURRENT_MENU;
-    }
-
     // 견적 수정 프롬프트도 같은 모양의 재료 목록을 써서 같은 패키지에 연다
     static String ingredientLines(Map<String, BaseUnit> ingredientUnits) {
         return ingredientUnits.entrySet().stream()
                 .map(entry -> "- " + entry.getKey() + ": " + entry.getValue())
                 .collect(Collectors.joining("\n"));
+    }
+
+    private static String currentMenu(String currentMenuName, String expiredMenuName) {
+        if (StringUtils.hasText(currentMenuName)) {
+            return currentMenuName;
+        }
+        return StringUtils.hasText(expiredMenuName) ? EXPIRED_MENU_FORMAT.formatted(expiredMenuName) : NO_CURRENT_MENU;
     }
 
     // Keyword enum을 돌며 만들어, 상품 쪽에 키워드가 추가되면 프롬프트에도 자동으로 들어간다

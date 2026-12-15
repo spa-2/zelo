@@ -34,11 +34,11 @@ public class ProductService {
     // 견적이 재료마다 판매량 상위·총액 하위에서 몇 개씩 후보로 볼지 (ProductRepository.findQuoteCandidateIds)
     private static final int QUOTE_CANDIDATE_LIMIT = 100;
 
+    private final JsonMapper jsonMapper;
     private final ProductRepository productRepository;
     private final IngredientRepository ingredientRepository;
-    private final ProductKeywordRepository productKeywordRepository;
     private final PopularProductService popularProductService;
-    private final JsonMapper jsonMapper;
+    private final ProductKeywordRepository productKeywordRepository;
 
     // AI 메뉴 계획이 재료 이름·단위를 이 목록에서만 고르게 한다. 견적이 재료 이름으로 상품을 찾고 단위로 수량을 계산하기 때문.
     // 프롬프트에 매번 같은 순서로 들어가도록 id 순서를 지킨다

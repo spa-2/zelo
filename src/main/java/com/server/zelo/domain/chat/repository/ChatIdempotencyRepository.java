@@ -16,7 +16,6 @@ public class ChatIdempotencyRepository {
     public static final Duration PROCESSING_TTL = Duration.ofMinutes(2);
     // 응답을 잃은 화면이 같은 키로 다시 보낼 시간
     public static final Duration DONE_TTL = Duration.ofMinutes(10);
-
     private static final String KEY_PREFIX = "chat:idempotency:";
 
     private final JsonMapper jsonMapper;

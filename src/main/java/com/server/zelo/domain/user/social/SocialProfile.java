@@ -8,12 +8,12 @@ import com.server.zelo.domain.user.entity.SocialProvider;
 public record SocialProfile(
         SocialProvider provider,
         String providerId,
-        // Todo email이 50자 넘어간다면 문제가 있음
         String email,
         boolean emailVerified,
         String name
 ){
     private static final int NAME_MAX_LENGTH = 50;
+    private static final int EMAIL_MAX_LENGTH = 50;
 
     public static SocialProfile of(SocialProvider provider, String providerId, String email, boolean emailVerified, String name){
         return new SocialProfile(provider, providerId, email, emailVerified, name);
@@ -22,6 +22,10 @@ public record SocialProfile(
    public void validateForSignup(){
        if (email() == null || email().isBlank() || !emailVerified()) {
            throw new BusinessException(ErrorCode.SOCIAL_EMAIL_REQUIRED);
+       }
+       // 이메일은 계정 식별자라서 잘라서 저장하면 다른 주소가 되거나 다른 사용자와 충돌하므로, 자르지 않고 가입을 거절한다
+       if (email().length() > EMAIL_MAX_LENGTH) {
+           throw new BusinessException(ErrorCode.SOCIAL_EMAIL_TOO_LONG);
        }
    }
 

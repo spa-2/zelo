@@ -20,6 +20,7 @@ import com.server.zelo.domain.chat.repository.ChatRoomRepository;
 import com.server.zelo.domain.chat.service.ChatMessageService;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,6 +116,7 @@ class ChatStartApiIntegrationTest {
         // when
         mockMvc.perform(post("/api/chat/rooms/{roomId}/messages", roomId)
                         .header("Authorization", bearer(USER_ID))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"두 번째 메시지\"}"))
                 .andExpect(status().isCreated());
@@ -192,6 +194,7 @@ class ChatStartApiIntegrationTest {
     private ResultActions start(Long userId, String text) throws Exception {
         return mockMvc.perform(post("/api/chat/messages")
                 .header("Authorization", bearer(userId))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"" + text + "\"}"));
     }

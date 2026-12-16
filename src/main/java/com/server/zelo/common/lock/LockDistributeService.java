@@ -3,6 +3,7 @@ package com.server.zelo.common.lock;
 import com.server.zelo.common.exception.BusinessException;
 import com.server.zelo.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.stereotype.Service;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LockDistributeService {
@@ -38,9 +40,21 @@ public class LockDistributeService {
         try {
             return supplier.get();
         } finally {
+            release(lock, key);
+        }
+    }
+
+    // 해제가 안 된 채 남는 락의 원인을 추적하려고, 해제를 건너뛰거나 실패한 경우를 로그로 남긴다
+    // 해제 예외를 던지면 로직의 결과나 원래 예외를 덮어쓰므로 삼키고, 남은 락은 유효 시간(60초)이 지나면 사라진다
+    private void release(RLock lock, String key) {
+        try {
             if (lock.isHeldByCurrentThread()) {
                 lock.unlock();
+                return;
             }
+            log.warn("락을 해제하지 않음, 현재 스레드가 소유하지 않음(유효 시간 만료 가능) key={}", key);
+        } catch (RuntimeException e) {
+            log.warn("락 해제 실패, 유효 시간이 지나면 사라짐 key={}", key, e);
         }
     }
 

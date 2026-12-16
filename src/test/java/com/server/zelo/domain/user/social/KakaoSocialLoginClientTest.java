@@ -67,7 +67,7 @@ class KakaoSocialLoginClientTest {
                 "client-id", "client-secret", TOKEN_URI, USER_INFO_URI,
                 Duration.ofSeconds(1), Duration.ofSeconds(1));
         SocialApiMetrics socialApiMetrics = new SocialApiMetrics(new BusinessMetrics(meterRegistry));
-        client = new KakaoSocialLoginClient(builder.build(), socialApiMetrics, properties);
+        client = new KakaoSocialLoginClient(builder.build(), socialApiMetrics, properties, new SocialOAuthClientSupport());
     }
 
     private void expectTokenSuccess() {

@@ -33,16 +33,16 @@ public class SocialOAuthClientSupport {
         }catch (RestClientResponseException e) {
             String responseBody = e.getResponseBodyAsString();
 
-            // 1. 잘못된 설정 파일 오류 (invalid_client) 캐치
-            if (responseBody.contains("invalid_client")) {
-                log.error("🚨 [설정오류] {} client_id 또는 client_secret이 올바르지 않음, 응답: {}",providerName ,responseBody);
-                throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
-            }
-
-            // 2. 5xx 에러 (소셜 서버 장애)와 4xx 에러 (사용자 인증 실패) 분기
+            // 1. 5xx 에러 (소셜 서버 장애)와 4xx 에러 (사용자 인증 실패) 분기, invalid 보다 먼저 확인
             if (e.getStatusCode().is5xxServerError()) {
                 log.error("{} 토큰 서버 내부 오류 (5xx), 응답: {}",providerName, responseBody);
                 throw new BusinessException(ErrorCode.SOCIAL_PROVIDER_UNAVAILABLE);
+            }
+
+            // 2. 잘못된 설정 파일 오류 (invalid_client) 캐치
+            if (responseBody.contains("invalid_client")) {
+                log.error("🚨 [설정오류] {} client_id 또는 client_secret이 올바르지 않음, 응답: {}",providerName ,responseBody);
+                throw new BusinessException(ErrorCode.SOCIAL_AUTH_FAILED);
             }
 
             log.warn("{} 토큰 교환 실패 (4xx), 상태코드: {}, 응답: {}",providerName, e.getStatusCode(), responseBody);

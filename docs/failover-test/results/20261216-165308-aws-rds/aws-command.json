@@ -1,0 +1,115 @@
+{
+    "DBInstance": {
+        "DBInstanceIdentifier": "zelo-dev-postgres",
+        "DBInstanceClass": "db.m7g.large",
+        "Engine": "postgres",
+        "DBInstanceStatus": "rebooting",
+        "MasterUsername": "zelo",
+        "DBName": "zelo",
+        "Endpoint": {
+            "Address": "zelo-dev-postgres.ctwmhbcednmg.ap-northeast-2.rds.amazonaws.com",
+            "Port": 5432,
+            "HostedZoneId": "ZLA2NUCOLGUUR"
+        },
+        "AllocatedStorage": 20,
+        "InstanceCreateTime": "2026-12-16T05:29:41.579000+00:00",
+        "PreferredBackupWindow": "18:03-18:33",
+        "BackupRetentionPeriod": 1,
+        "DBSecurityGroups": [],
+        "VpcSecurityGroups": [
+            {
+                "VpcSecurityGroupId": "sg-02c5f08566ad7b7e7",
+                "Status": "active"
+            }
+        ],
+        "DBParameterGroups": [
+            {
+                "DBParameterGroupName": "default.postgres16",
+                "ParameterApplyStatus": "in-sync"
+            }
+        ],
+        "AvailabilityZone": "ap-northeast-2c",
+        "DBSubnetGroup": {
+            "DBSubnetGroupName": "zelo-dev-db-subnets",
+            "DBSubnetGroupDescription": "Managed by Terraform",
+            "VpcId": "vpc-0fafdcb44282038a9",
+            "SubnetGroupStatus": "Complete",
+            "Subnets": [
+                {
+                    "SubnetIdentifier": "subnet-02863b69ce7c63b5b",
+                    "SubnetAvailabilityZone": {
+                        "Name": "ap-northeast-2a"
+                    },
+                    "SubnetOutpost": {},
+                    "SubnetStatus": "Active"
+                },
+                {
+                    "SubnetIdentifier": "subnet-048b392197df65e60",
+                    "SubnetAvailabilityZone": {
+                        "Name": "ap-northeast-2c"
+                    },
+                    "SubnetOutpost": {},
+                    "SubnetStatus": "Active"
+                }
+            ]
+        },
+        "PreferredMaintenanceWindow": "thu:16:06-thu:16:36",
+        "PendingModifiedValues": {},
+        "LatestRestorableTime": "2026-12-16T07:52:07+00:00",
+        "MultiAZ": true,
+        "EngineVersion": "16.13",
+        "AutoMinorVersionUpgrade": true,
+        "ReadReplicaDBInstanceIdentifiers": [],
+        "LicenseModel": "postgresql-license",
+        "Iops": 3000,
+        "OptionGroupMemberships": [
+            {
+                "OptionGroupName": "default:postgres-16",
+                "Status": "in-sync"
+            }
+        ],
+        "SecondaryAvailabilityZone": "ap-northeast-2a",
+        "PubliclyAccessible": false,
+        "StorageType": "gp3",
+        "DbInstancePort": 0,
+        "StorageEncrypted": true,
+        "KmsKeyId": "arn:aws:kms:ap-northeast-2:000000000000:key/f6f534c0-abef-4c9e-9f27-17fdee747183",
+        "DbiResourceId": "db-UE3GWCGEPOQ45WPQEBQLNHQ4CA",
+        "CACertificateIdentifier": "rds-ca-rsa2048-g1",
+        "DomainMemberships": [],
+        "CopyTagsToSnapshot": false,
+        "MonitoringInterval": 0,
+        "DBInstanceArn": "arn:aws:rds:ap-northeast-2:000000000000:db:zelo-dev-postgres",
+        "IAMDatabaseAuthenticationEnabled": false,
+        "DatabaseInsightsMode": "standard",
+        "PerformanceInsightsEnabled": true,
+        "PerformanceInsightsKMSKeyId": "arn:aws:kms:ap-northeast-2:000000000000:key/f6f534c0-abef-4c9e-9f27-17fdee747183",
+        "PerformanceInsightsRetentionPeriod": 7,
+        "DeletionProtection": false,
+        "AssociatedRoles": [],
+        "TagList": [
+            {
+                "Key": "Project",
+                "Value": "zelo"
+            },
+            {
+                "Key": "Environment",
+                "Value": "dev"
+            },
+            {
+                "Key": "ManagedBy",
+                "Value": "terraform"
+            }
+        ],
+        "CustomerOwnedIpEnabled": false,
+        "BackupTarget": "region",
+        "NetworkType": "IPV4",
+        "StorageThroughput": 125,
+        "CertificateDetails": {
+            "CAIdentifier": "rds-ca-rsa2048-g1",
+            "ValidTill": "2027-12-16T05:28:29+00:00"
+        },
+        "DedicatedLogVolume": false,
+        "EngineLifecycleSupport": "open-source-rds-extended-support"
+    }
+}

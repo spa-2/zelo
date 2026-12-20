@@ -1,0 +1,4 @@
+2026-12-16T16:06:50.601+09:00,baseline_start,정상 상태 기록 60초
+2026-12-16T16:07:50.688+09:00,inject,rds reboot-db-instance --force-failover zelo-dev-postgres
+2026-12-16T16:08:59.714+09:00,db_available,RDS 상태 available
+2026-12-16T16:09:00.341+09:00,after_start,복구 후 60초 더 기록

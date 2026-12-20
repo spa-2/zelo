@@ -1,0 +1,42 @@
+{
+    "Events": [
+        {
+            "SourceIdentifier": "zelo-dev-postgres",
+            "SourceType": "db-instance",
+            "Message": "Multi-AZ instance failover started. ",
+            "EventCategories": [
+                "failover"
+            ],
+            "Date": "2026-12-16T07:07:55.039000+00:00",
+            "SourceArn": "arn:aws:rds:ap-northeast-2:000000000000:db:zelo-dev-postgres"
+        },
+        {
+            "SourceIdentifier": "zelo-dev-postgres",
+            "SourceType": "db-instance",
+            "Message": "DB instance restarted",
+            "EventCategories": [
+                "availability"
+            ],
+            "Date": "2026-12-16T07:08:11.030000+00:00",
+            "SourceArn": "arn:aws:rds:ap-northeast-2:000000000000:db:zelo-dev-postgres"
+        },
+        {
+            "SourceIdentifier": "zelo-dev-postgres",
+            "SourceType": "db-instance",
+            "Message": "Multi-AZ instance failover completed",
+            "EventCategories": [
+                "failover"
+            ],
+            "Date": "2026-12-16T07:08:44.922000+00:00",
+            "SourceArn": "arn:aws:rds:ap-northeast-2:000000000000:db:zelo-dev-postgres"
+        },
+        {
+            "SourceIdentifier": "zelo-dev-postgres",
+            "SourceType": "db-instance",
+            "Message": "The user requested a failover of the DB instance.",
+            "EventCategories": [],
+            "Date": "2026-12-16T07:08:44.922000+00:00",
+            "SourceArn": "arn:aws:rds:ap-northeast-2:000000000000:db:zelo-dev-postgres"
+        }
+    ]
+}

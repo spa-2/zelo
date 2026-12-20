@@ -23,6 +23,7 @@ public class WebhookCommandService {
     private static final String FAILED = "Transaction.Failed";
     private static final String CANCELLED = "Transaction.Cancelled";
     private static final String PARTIAL_CANCELLED = "Transaction.PartialCancelled";
+
     private final RefundFacade refundFacade;
     private final PaymentFacade paymentFacade;
     private final PaymentService paymentService;
@@ -55,6 +56,17 @@ public class WebhookCommandService {
                 status -> webhookEventService.process(webhookEvent.getId(), LocalDateTime.now()));
     }
 
+    private WebhookEvent receiveEvent(String webhookId, WebhookRequest request, String payload) {
+        try {
+            return Objects.requireNonNull(
+                    transactionOperations.execute(status -> webhookEventService.receive(webhookId, request, payload)));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 webhook-id가 먼저 저장됐으므로 새 트랜잭션에서 그 행을 다시 조회한다
+            return Objects.requireNonNull(
+                    transactionOperations.execute(status -> webhookEventService.receive(webhookId, request, payload)));
+        }
+    }
+
     // 결제창 단계 결과는 결제 확인이, 결제 완료 후 취소는 취소 동기화가 맞춘다
     private void dispatch(WebhookRequest request) {
         String portoneId = request.data().paymentId();
@@ -71,16 +83,5 @@ public class WebhookCommandService {
 
     private boolean isCancellation(String type) {
         return CANCELLED.equals(type) || PARTIAL_CANCELLED.equals(type);
-    }
-
-    private WebhookEvent receiveEvent(String webhookId, WebhookRequest request, String payload) {
-        try {
-            return Objects.requireNonNull(
-                    transactionOperations.execute(status -> webhookEventService.receive(webhookId, request, payload)));
-        } catch (DataIntegrityViolationException e) {
-            // 같은 webhook-id가 먼저 저장됐으므로 새 트랜잭션에서 그 행을 다시 조회한다
-            return Objects.requireNonNull(
-                    transactionOperations.execute(status -> webhookEventService.receive(webhookId, request, payload)));
-        }
     }
 }

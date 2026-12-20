@@ -1,0 +1,9 @@
+{
+  "checked": true,
+  "created_acked": 555,
+  "deleted_acked": 135,
+  "lost": [],
+  "resurrected": [],
+  "session_lost": 2,
+  "cleaned": 420
+}

@@ -40,7 +40,7 @@ import org.springframework.util.StringUtils;
 // 사용자 메시지 하나에 LLM으로 답한다. 메뉴 계획으로 의도를 판단해 견적 발급·견적 수정·조회 질문·일반 질문으로 나누고,
 // 견적을 바꾸는 구간만 ChatQuoteFacade의 방 단위 락 안에서 한다.
 // @Transactional을 걸지 않는다: 전체를 한 트랜잭션으로 묶으면 LLM 응답을 기다리는 동안(재시도 포함 약 10초) DB 커넥션을 붙잡아
-// 커넥션 풀(10개)이 채팅 요청에 묶이고 주문·결제까지 멈출 수 있다. 저장은 ChatMessageService의 짧은 트랜잭션으로 나눈다
+// 커넥션 풀이 채팅 요청에 묶이고 주문·결제까지 멈출 수 있다. 저장은 ChatMessageService의 짧은 트랜잭션으로 나눈다
 @Service
 @RequiredArgsConstructor
 public class ChatReplyCommandService {
@@ -53,8 +53,6 @@ public class ChatReplyCommandService {
     private static final String PARTIAL = "PARTIAL";
     private static final String BUSY = "BUSY";
 
-    // 요청 스레드 안에서만 사용한다. 중첩 호출과 스레드 재사용에 대비해 finally에서 복원한다.
-    private final ThreadLocal<String> replyResult = new ThreadLocal<>();
 
     private final ChatPrompt chatPrompt;
     private final LlmGateway llmGateway;
@@ -68,6 +66,8 @@ public class ChatReplyCommandService {
     private final QuoteEditPrompt quoteEditPrompt;
     private final ChatMessageService chatMessageService;
     private final QuoteExplainPrompt quoteExplainPrompt;
+    // 요청 스레드 안에서만 사용한다. 중첩 호출과 스레드 재사용에 대비해 finally에서 복원한다.
+    private final ThreadLocal<String> replyResult = new ThreadLocal<>();
 
     // 메시지가 장보기 요청인지, 견적 수정인지, 조회 질문인지, 일반 질문인지를 메뉴 계획으로 먼저 판단하고 서버가 길을 나눈다.
     // 견적 발급·수정은 LLM이 아니라 서버가 직접 부른다(매번 같은 순서라 예측·테스트할 수 있고, LLM 재시도와 얽히지 않는다)

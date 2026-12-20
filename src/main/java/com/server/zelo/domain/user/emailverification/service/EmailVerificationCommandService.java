@@ -39,6 +39,9 @@ public class EmailVerificationCommandService {
     private static final int MAX_PASSWORD_RESET_COUNT = 5; // 한 ip가 윈도우 동안 보낼 수 있는 비밀번호 재설정 요청 횟수
     private static final Duration PASSWORD_RESET_WINDOW = Duration.ofSeconds(60); // 재설정 요청 횟수를 세는 시간
     private static final Duration PASSWORD_RESET_BLOCK = Duration.ofMinutes(5); // 횟수 초과 시 차단 시간
+    private static final int MAX_SIGNUP_CHECK_COUNT = 5; // 한 ip가 윈도우 동안 할 수 있는 가입 이메일 중복 확인 횟수
+    private static final Duration SIGNUP_CHECK_WINDOW = Duration.ofSeconds(60); // 중복 확인 횟수를 세는 시간
+    private static final Duration SIGNUP_CHECK_BLOCK = Duration.ofMinutes(5); // 횟수 초과 시 차단 시간
 
     private static final String TITLE = "[zelo] 이메일 검증 요청";
     private static final String BODY_FORMAT = "당신의 검증 코드는 %s 입니다. %d분 이내에 입력해 주세요.";
@@ -108,6 +111,15 @@ public class EmailVerificationCommandService {
                 remoteAddr, MAX_PASSWORD_RESET_COUNT, PASSWORD_RESET_WINDOW, PASSWORD_RESET_BLOCK);
         if (count > MAX_PASSWORD_RESET_COUNT) {
             throw new RateLimitExceededException(ErrorCode.TOO_MANY_PASSWORD_RESET_REQUESTS, PASSWORD_RESET_BLOCK.toSeconds());
+        }
+    }
+
+    // 회원가입 목적도 이미 가입된 이메일이면 예외로 알려 주므로, 조회하기 전에 호출해서 이메일을 하나씩 대입하는 조회를 막는다
+    public void validateSignupEmailCheckLimit(String remoteAddr) {
+        long count = emailVerificationRepository.increaseSignupCheckCount(
+                remoteAddr, MAX_SIGNUP_CHECK_COUNT, SIGNUP_CHECK_WINDOW, SIGNUP_CHECK_BLOCK);
+        if (count > MAX_SIGNUP_CHECK_COUNT) {
+            throw new RateLimitExceededException(ErrorCode.TOO_MANY_SIGNUP_EMAIL_CHECKS, SIGNUP_CHECK_BLOCK.toSeconds());
         }
     }
 

@@ -47,6 +47,24 @@ public class RefundCommandService {
     private final OrderCommandService orderCommandService;
     private final TransactionOperations transactionOperations;
 
+    private record RefundTarget(
+            Long refundId,
+            String portoneId,
+            // 환불 금액
+            Long amount,
+            // 남은 환불 가능 금액
+            Long cancellableAmount,
+            // pg에서 실제로 결제된 총액
+            Long pgAmount,
+            // 취소 할 주문 아이템과 수량
+            Map<Long, Integer> cancelQuantities,
+            // 전체 환불 여부
+            boolean cancelsAll ) {
+    }
+
+    private record RefundRetry(RefundTarget target, String reason, LocalDateTime requestedAt) {
+    }
+
     // 포트원 취소는 트랜잭션 밖에서 하고, 요청 생성과 결과 반영만 각각 트랜잭션으로 묶는다
     public CreateRefundResponse createRefund(Long userId, Long orderId, String reason,
                                              Map<Long, Integer> cancelQuantities) {
@@ -122,7 +140,7 @@ public class RefundCommandService {
         Order order = orderService.getOrderWithItems(orderId);
         // 환불할 상품을 고르지 않으면 남은 상품 전부를 환불한다
         Map<Long, Integer> cancelQuantities = requested.isEmpty() ? remainingQuantities(order) : requested;
-        boolean cancelsAll = isAllRemaining(order, cancelQuantities);
+        boolean cancelsAll = requested.isEmpty() || isAllRemaining(order, cancelQuantities);
 
         Refund refund = Refund.of(payment.getId(), cancelsAll ? RefundType.FULL : RefundType.PARTIAL, reason);
         Map<Long, OrderItem> orderItems = order.getOrderItems().stream()
@@ -192,10 +210,6 @@ public class RefundCommandService {
         });
     }
 
-    private record RefundTarget(Long refundId, String portoneId, Long amount, Long cancellableAmount,
-                                Long pgAmount, Map<Long, Integer> cancelQuantities, boolean cancelsAll) {
-    }
-
     private boolean isRejected(BusinessException e) {
         ErrorCode errorCode = e.getErrorCode();
         return errorCode == ErrorCode.PG_REQUEST_REJECTED
@@ -237,9 +251,6 @@ public class RefundCommandService {
                     payment.getPgAmount(), cancelQuantities, cancelsAll);
             return new RefundRetry(target, refund.getReason(), refund.getCreatedAt());
         });
-    }
-
-    private record RefundRetry(RefundTarget target, String reason, LocalDateTime requestedAt) {
     }
 
     // 주문 내역의 결제 금액이 맞도록 남은 상품 전부를 환불한 기록을 완료 상태로 남긴다

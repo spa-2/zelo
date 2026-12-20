@@ -123,7 +123,7 @@ public class ChatQuoteCommandService {
         }
         Quote quote = current.orElseThrow();
         Optional<BudgetOption> option = quote.budgetOptions().stream()
-                .filter(candidate -> candidate.productId().equals(request.productId()))
+                .filter(candidate -> candidate.currentProductId().equals(request.productId()))
                 .findFirst();
         if (option.isEmpty()) {
             return rejectCandidate(roomId, userId, QuoteEditSource.BUDGET);
@@ -245,7 +245,7 @@ public class ChatQuoteCommandService {
     // 예산 후보는 예산이 있는 견적에만 있으므로 after.budget()은 null이 아니다
     private static String budgetOptionReply(Quote before, Quote after, BudgetOption option) {
         String replacedLabel = before.items().stream()
-                .filter(item -> item.productId().equals(option.productId()))
+                .filter(item -> item.productId().equals(option.currentProductId()))
                 .findFirst()
                 .map(QuoteExplainPrompt::productLabel)
                 .orElseThrow();

@@ -55,12 +55,11 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.*;
-import static org.mockito.Mockito.*;
 
+// OrderCommandService.createOrder(주문 생성, 재고 선점)만 테스트한다
+// OrderCommandService의 테스트는 기능별로 파일이 나뉘어 있다 (Order○○CommandServiceTest). 같은 클래스를 테스트하지만 이 파일은 위 메서드만 다룬다
 @ExtendWith(MockitoExtension.class)
 class OrderCreationCommandServiceTest {
-
-    @Mock private OrderAuditService orderAuditService;
 
     private static final Long USER_ID = 7L;
     private static final Long ROOM_ID = 10L;
@@ -70,30 +69,53 @@ class OrderCreationCommandServiceTest {
     private static final CreateOrderRequest REQUEST = new CreateOrderRequest(QUOTE_ID, CONFIRMATION_ID);
     private static final LocalDateTime NOW = LocalDateTime.of(2030, 1, 2, 12, 0);
 
-    @Mock private UserService userService;
-    @Mock private OrderService orderService;
-    @Mock private QuoteService quoteService;
-    @Mock private ProductService productService;
-    @Mock private PaymentService paymentService;
-    @Mock private ChatRoomService chatRoomService;
-    @Mock private InventoryService inventoryService;
-    @Mock private UserAddressService userAddressService;
-    @Mock private User user;
-    @Mock private ChatRoom chatRoom;
+    @Mock
+    private User user;
 
-    private OrderTestTransactionManager transactionManager;
+    @Mock
+    private ChatRoom chatRoom;
+
+    @Mock
+    private UserService userService;
+
+    @Mock
+    private OrderService orderService;
+
+    @Mock
+    private QuoteService quoteService;
+
     @Mock
     private RefundService refundService;
 
     @Mock
+    private ProductService productService;
+
+    @Mock
+    private PaymentService paymentService;
+
+    @Mock
     private DeliveryService deliveryService;
 
-    private OrderCommandService command;
+    @Mock
+    private ChatRoomService chatRoomService;
+
+    @Mock
+    private InventoryService inventoryService;
+
+    @Mock
+    private UserAddressService userAddressService;
+
+    @Mock
+    private OrderAuditService orderAuditService;
+
+
+    private OrderCommandService orderCommandService;
+    private OrderTestTransactionManager transactionManager;
 
     @BeforeEach
     void setUp() {
         transactionManager = new OrderTestTransactionManager();
-        command = new OrderCommandService(
+        orderCommandService = new OrderCommandService(
                 userService,
                 orderService,
                 quoteService,
@@ -117,7 +139,7 @@ class OrderCreationCommandServiceTest {
         Payment payment = stubPaymentCreation();
 
         // when
-        CreateOrderResult result = command.createOrder(USER_ID, REQUEST);
+        CreateOrderResult result = orderCommandService.createOrder(USER_ID, REQUEST);
         address.update("회사", "변경 이름", "01099999999", "99999", "변경 주소");
 
         // then
@@ -152,6 +174,7 @@ class OrderCreationCommandServiceTest {
         assertThat(result.response().items()).extracting(item -> item.quantity()).containsExactly(2, 3);
         assertThat(result.response().items()).extracting(item -> item.lineAmount()).containsExactly(4_000L, 3_000L);
         then(productService).should().findProducts(List.of(20L, 10L));
+
         InOrder calls = inOrder(orderService, inventoryService, paymentService);
         calls.verify(orderService).createOrder(any(Order.class));
         calls.verify(inventoryService).reserve(10L, 3);
@@ -172,7 +195,7 @@ class OrderCreationCommandServiceTest {
         given(orderService.findOwnedOrderByQuoteId(USER_ID, QUOTE_ID)).willReturn(Optional.of(existing));
 
         // when
-        CreateOrderResult result = command.createOrder(USER_ID, REQUEST);
+        CreateOrderResult result = orderCommandService.createOrder(USER_ID, REQUEST);
 
         // then
         assertThat(result.created()).isFalse();
@@ -227,7 +250,7 @@ class OrderCreationCommandServiceTest {
 
     @ParameterizedTest
     @EnumSource(value = ErrorCode.class, names = {"QUOTE_EXPIRED", "QUOTE_NOT_CURRENT"})
-    void 견적_재검증에_실패하면_주문과_재고를_저장하지_않는다(ErrorCode code) {
+    void 견적이_만료됐거나_최신이_아니면_주문과_재고를_저장하지_않는다(ErrorCode code) {
         // given
         stubConfirmation();
         given(chatRoomService.getOwnedChatRoom(ROOM_ID, USER_ID)).willReturn(chatRoom);
@@ -277,24 +300,6 @@ class OrderCreationCommandServiceTest {
         assertError(code);
         verifyNoInteractions(productService, inventoryService);
         then(orderService).should(never()).createOrder(any());
-    }
-
-    static Stream<Arguments> invalidQuotes() {
-        return Stream.of(
-                Arguments.of(quote(null, 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), null), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), -1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(Arrays.asList((QuoteItem) null), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(null, 1L, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, null, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, -1L, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, 1L, 1, null)), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, 1L, 1, -1L)), 1L), ErrorCode.INVALID_INPUT),
-                Arguments.of(quote(List.of(item(10L, 1L, null, 1L)), 1L), ErrorCode.INVALID_QUANTITY),
-                Arguments.of(quote(List.of(item(10L, 1L, 0, 0L)), 0L), ErrorCode.INVALID_QUANTITY),
-                Arguments.of(quote(List.of(item(10L, 1L, -1, 1L)), 1L), ErrorCode.INVALID_QUANTITY)
-        );
     }
 
     @Test
@@ -353,16 +358,6 @@ class OrderCreationCommandServiceTest {
         verifyNoInteractions(inventoryService);
     }
 
-    static Stream<Arguments> invalidCalculatedAmounts() {
-        return Stream.of(
-                Arguments.of(quote(List.of(item(10L, 1_000L, 2, 1_000L)), 1_000L), 1_000L),
-                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), 2_000L), 1_000L),
-                Arguments.of(quote(List.of(item(10L, Long.MAX_VALUE, 2, 1L)), 1L), Long.MAX_VALUE),
-                Arguments.of(quote(List.of(item(10L, Long.MAX_VALUE, 1, Long.MAX_VALUE),
-                        item(10L, Long.MAX_VALUE, 1, Long.MAX_VALUE)), Long.MAX_VALUE), Long.MAX_VALUE)
-        );
-    }
-
     @Test
     void 기본_배송지가_없으면_INVALID_INPUT으로_거부한다() {
         // given
@@ -416,7 +411,7 @@ class OrderCreationCommandServiceTest {
                 });
 
         // when
-        CreateOrderResult result = command.createOrder(USER_ID, REQUEST);
+        CreateOrderResult result = orderCommandService.createOrder(USER_ID, REQUEST);
 
         // then
         assertThat(result.created()).isFalse();
@@ -438,15 +433,10 @@ class OrderCreationCommandServiceTest {
 
         // when
         // then
-        assertThatThrownBy(() -> command.createOrder(USER_ID, REQUEST)).isSameAs(failure);
+        assertThatThrownBy(() -> orderCommandService.createOrder(USER_ID, REQUEST)).isSameAs(failure);
         then(orderService).should().findOwnedOrderByQuoteId(USER_ID, QUOTE_ID);
         assertThat(transactionManager.events).containsExactly("begin", "rollback");
         verifyNoInteractions(inventoryService);
-    }
-
-    static Stream<Arguments> nonUniqueFailures() {
-        return Stream.of(Arguments.of(uniqueFailure("23502")),
-                Arguments.of(new DataIntegrityViolationException("원인 없는 저장 오류")));
     }
 
     @Test
@@ -458,7 +448,7 @@ class OrderCreationCommandServiceTest {
 
         // when
         // then
-        assertThatThrownBy(() -> command.createOrder(USER_ID, REQUEST)).isSameAs(failure);
+        assertThatThrownBy(() -> orderCommandService.createOrder(USER_ID, REQUEST)).isSameAs(failure);
         then(orderService).should(times(2)).findOwnedOrderByQuoteId(USER_ID, QUOTE_ID);
         assertThat(transactionManager.events).containsExactly("begin", "rollback", "begin", "rollback");
     }
@@ -488,7 +478,7 @@ class OrderCreationCommandServiceTest {
 
         // when
         // then
-        assertThatThrownBy(() -> command.createOrder(USER_ID, REQUEST)).isSameAs(failure);
+        assertThatThrownBy(() -> orderCommandService.createOrder(USER_ID, REQUEST)).isSameAs(failure);
         InOrder calls = inOrder(inventoryService, paymentService);
         calls.verify(inventoryService).reserve(10L, 3);
         calls.verify(inventoryService).reserve(20L, 2);
@@ -522,13 +512,13 @@ class OrderCreationCommandServiceTest {
         Payment payment = stubPaymentCreation();
 
         // when
-        CreateOrderResult first = command.createOrder(USER_ID, REQUEST);
+        CreateOrderResult first = orderCommandService.createOrder(USER_ID, REQUEST);
         ArgumentCaptor<Order> savedOrder = ArgumentCaptor.forClass(Order.class);
         then(orderService).should().createOrder(savedOrder.capture());
         given(orderService.findOwnedOrderByQuoteId(USER_ID, QUOTE_ID))
                 .willReturn(Optional.of(savedOrder.getValue()));
         given(paymentService.getLatestPayment(101L)).willReturn(payment);
-        CreateOrderResult retry = command.createOrder(USER_ID, REQUEST);
+        CreateOrderResult retry = orderCommandService.createOrder(USER_ID, REQUEST);
 
         // then
         assertThat(first.created()).isTrue();
@@ -665,9 +655,43 @@ class OrderCreationCommandServiceTest {
     }
 
     private void assertError(ErrorCode expected) {
-        assertThatThrownBy(() -> command.createOrder(USER_ID, REQUEST))
+        assertThatThrownBy(() -> orderCommandService.createOrder(USER_ID, REQUEST))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(expected));
+    }
+
+    static Stream<Arguments> invalidQuotes() {
+        return Stream.of(
+                Arguments.of(quote(null, 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), null), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), -1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(Arrays.asList((QuoteItem) null), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(null, 1L, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, null, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, -1L, 1, 1L)), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, 1L, 1, null)), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, 1L, 1, -1L)), 1L), ErrorCode.INVALID_INPUT),
+                Arguments.of(quote(List.of(item(10L, 1L, null, 1L)), 1L), ErrorCode.INVALID_QUANTITY),
+                Arguments.of(quote(List.of(item(10L, 1L, 0, 0L)), 0L), ErrorCode.INVALID_QUANTITY),
+                Arguments.of(quote(List.of(item(10L, 1L, -1, 1L)), 1L), ErrorCode.INVALID_QUANTITY)
+        );
+    }
+
+
+    static Stream<Arguments> invalidCalculatedAmounts() {
+        return Stream.of(
+                Arguments.of(quote(List.of(item(10L, 1_000L, 2, 1_000L)), 1_000L), 1_000L),
+                Arguments.of(quote(List.of(item(10L, 1_000L, 1, 1_000L)), 2_000L), 1_000L),
+                Arguments.of(quote(List.of(item(10L, Long.MAX_VALUE, 2, 1L)), 1L), Long.MAX_VALUE),
+                Arguments.of(quote(List.of(item(10L, Long.MAX_VALUE, 1, Long.MAX_VALUE),
+                        item(10L, Long.MAX_VALUE, 1, Long.MAX_VALUE)), Long.MAX_VALUE), Long.MAX_VALUE)
+        );
+    }
+
+    static Stream<Arguments> nonUniqueFailures() {
+        return Stream.of(Arguments.of(uniqueFailure("23502")),
+                Arguments.of(new DataIntegrityViolationException("원인 없는 저장 오류")));
     }
 
     private static DataIntegrityViolationException uniqueFailure(String sqlState) {

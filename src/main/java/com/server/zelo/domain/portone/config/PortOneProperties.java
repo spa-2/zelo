@@ -11,9 +11,9 @@ import java.time.ZoneId;
 @ConfigurationProperties(prefix = "zelo.portone")
 public record PortOneProperties(
       @NotBlank String baseUrl,
-      @NotBlank  String apiSecret,
-      @NotBlank  String storeId,
-      @NotNull  Duration connectTimeout,
+      @NotBlank String apiSecret,
+      @NotBlank String storeId,
+      @NotNull Duration connectTimeout,
       @NotNull Duration readTimeout,
       @NotNull ZoneId timeZone
 ) {

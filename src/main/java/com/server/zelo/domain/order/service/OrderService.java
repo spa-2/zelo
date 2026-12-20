@@ -1,10 +1,8 @@
 package com.server.zelo.domain.order.service;
 
-import com.server.zelo.common.api.PageResponse;
 import com.server.zelo.common.exception.BusinessException;
 import com.server.zelo.common.exception.ErrorCode;
 import com.server.zelo.domain.order.dto.request.SearchOrderCondition;
-import com.server.zelo.domain.order.dto.response.GetOrderSummaryResponse;
 import com.server.zelo.domain.order.entity.Order;
 import com.server.zelo.domain.order.entity.OrderStatus;
 import com.server.zelo.domain.order.model.OrderConfirmation;
@@ -137,7 +135,7 @@ public class OrderService {
         return new HashSet<>(orderRepository.findQuoteIdsByQuoteIdIn(quoteIds));
     }
 
-    // 선점 재고가 여러 결제 대기 주문에 묶이지 않도록 신규 주문 생성을 제한
+    // 다른 견적이어도 결제 대기가 있으면 거부한다.
     public void validateNoPendingOrder(Long userId) {
         if (orderRepository.existsByUser_IdAndStatus(userId, OrderStatus.PAYMENT_PENDING)) {
             throw new BusinessException(ErrorCode.PENDING_ORDER_EXISTS);

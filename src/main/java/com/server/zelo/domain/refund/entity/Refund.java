@@ -41,6 +41,7 @@ public class Refund extends BaseTimeEntity {
     @Column(name = "status", nullable = false, length = 20)
     private RefundStatus status;
 
+    // 환불에 담은 상품 금액의 합계
     @Column(name = "items_amount", nullable = false)
     private Long itemsAmount;
 

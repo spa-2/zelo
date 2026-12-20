@@ -47,7 +47,7 @@ public class SocialAuthController {
         SocialLoginResult loginResult = socialCommandService.login(provider, request);
 
         return switch (loginResult){
-            // sealed를 사용함으로 하나의 케이스라도 빠지면 예는
+            // sealed를 사용함으로 하나의 케이스라도 빠지면 예외발생
             case ExistingMemberResult result -> {
                 ResponseCookie refreshTokenCookie = refreshTokenCookieFactory.create(result.refreshToken());
                 yield ResponseEntity.status(HttpStatus.OK)

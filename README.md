@@ -10,14 +10,6 @@ AI 에이전트가 장보기를 대신합니다
 
 <br>
 
-![Java](https://img.shields.io/badge/Java_21-007396?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
-![Spring AI](https://img.shields.io/badge/Spring_AI_2.0-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
-![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=openaigym&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis_7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
-![Gradle](https://img.shields.io/badge/Gradle-02303A?style=for-the-badge&logo=gradle&logoColor=white)
-
 [**📖 Wiki**](https://github.com/spa-2/zelo/wiki) · [서비스 시나리오](https://github.com/spa-2/zelo/wiki/서비스-시나리오) · [아키텍처](https://github.com/spa-2/zelo/wiki/아키텍처) · [API 명세](https://github.com/spa-2/zelo/wiki/API-명세) · [AWS 인프라](https://github.com/spa-2/zelo/wiki/AWS-인프라-구성)
 
 </div>
@@ -46,13 +38,13 @@ AI 에이전트가 장보기를 대신합니다
 AI가 대신 장을 보면 이런 질문이 생깁니다. **AI가 가격을 틀리면? 두 번 결제되면? AI가 멈추면?**
 Zelo는 *AI가 틀리거나 멈춰도 돈과 재고는 안전한 서버*를 목표로 설계했습니다.
 
-| | 원칙 | 어떻게 지키나 | |
-|:---:|---|---|:---:|
-| 🧾 | **AI는 말하고, 계산은 서버가** | LLM은 "재료 목록(견적 요청)"만 만듭니다. 상품 매칭·가격·재고·합계는 서버가 계산합니다. | [자세히](https://github.com/spa-2/zelo/wiki/견적-생성) |
-| ✅ | **`주문하기`를 눌러야만, 결제는 한 번만** | 주문은 AI를 거치지 않는 일반 API로만 진행합니다. 멱등키, DB 유니크 제약, 조건부 상태 변경으로 두 번 눌러도 주문은 1건입니다. | [자세히](https://github.com/spa-2/zelo/wiki/주문-결제-멱등성) |
-| 📦 | **동시에 사도 재고는 정확하게** | 재고 선점은 Redisson 분산 락으로 순서를 지켜 처리합니다. | [자세히](https://github.com/spa-2/zelo/wiki/재고-동시성) |
-| 🛡️ | **AI가 멈춰도 서비스는 산다** | 시도당 시간 제한, 재시도 1회, 서킷 브레이커를 겁니다. 실패해도 사용자 메시지는 남고, 고정 문구로 답합니다. | [자세히](https://github.com/spa-2/zelo/wiki/LLM-장애-대응) |
-| 🚫 | **AI가 사면 안 되는 건 안 산다** | 주류 같은 제한 품목은 견적에서 자동으로 빠집니다. | [자세히](https://github.com/spa-2/zelo/wiki/제한-품목) |
+| | 원칙 | 어떻게 지키나 |
+|:---:|---|---|
+| 🧾 | **AI는 말하고, 계산은 서버가** | LLM은 "재료 목록(견적 요청)"만 만듭니다. 상품 매칭·가격·재고·합계는 서버가 계산합니다. |
+| ✅ | **`주문하기`를 눌러야만, 결제는 한 번만** | 주문은 AI를 거치지 않는 일반 API로만 진행합니다. 멱등키, DB 유니크 제약, 조건부 상태 변경으로 두 번 눌러도 주문은 1건입니다. |
+| 📦 | **동시에 사도 재고는 정확하게** | 같은 상품의 재고는 DB 행 잠금(비관적 락)으로, 같은 사용자의 중복 주문은 Redisson 분산 락으로 막습니다. 재고는 선점·차감·해제·복원 상태로 나눠 결제 대기 수량과 판매 수량을 구분합니다. |
+| 🛡️ | **AI가 멈춰도 서비스는 산다** | 시도당 시간 제한, 재시도 1회, 서킷 브레이커를 겁니다. 실패해도 사용자 메시지는 남고, 고정 문구로 답합니다. |
+| 🚫 | **AI가 사면 안 되는 건 안 산다** | 주류 같은 제한 품목은 견적에서 자동으로 빠집니다. |
 
 <br>
 
@@ -82,53 +74,32 @@ sequenceDiagram
 
 <br>
 
-## ☁️ 인프라 구성
-
-```mermaid
-flowchart LR
-    U([사용자]) --> CF[CloudFront]
-    CF -->|화면| S3[(S3)]
-    CF -->|"/api/* · HTTPS + 비밀 헤더"| ALB[ALB]
-    subgraph VPC["VPC · 가용영역 2개"]
-        ALB --> APP["Spring Boot 앱<br/>ASG 2~4대 (Private)"]
-        APP --> RDS[("RDS PostgreSQL<br/>Multi-AZ")]
-        APP --> REDIS[("ElastiCache Redis<br/>Primary + Replica")]
-    end
-    GH[GitHub Actions] -. "OIDC → ECR → Instance Refresh" .-> APP
-```
-
-- **진입점은 CloudFront 하나**입니다. ALB는 CloudFront만 아는 비밀 헤더가 없는 직접 요청을 403으로 막습니다.
-- **가용영역 2개에 이중화**했습니다. 앱은 Private 서브넷의 Auto Scaling Group, DB는 RDS Multi-AZ, Redis는 복제본을 두어 한쪽이 죽어도 자동으로 전환됩니다.
-- **설정과 시크릿은 SSM**, 이미지는 ECR에 둡니다. 배포는 GitHub Actions가 OIDC로 로그인하므로 AWS 액세스 키를 저장하지 않습니다.
-- **dev(부하 테스트)와 prod(운영)를 분리**했고, Terraform workspace로 상태를 따로 관리합니다.
-- 로그와 알람은 CloudWatch, 지표는 Prometheus + Grafana로 봅니다.
-
-> 서브넷 구조, 배포·접속 흐름, 보안 경계, 한계는 [Wiki · AWS 인프라 구성](https://github.com/spa-2/zelo/wiki/AWS-인프라-구성)에, 선택 이유는 [AWS 인프라 선택 근거](https://github.com/spa-2/zelo/wiki/aws-인프라)에 있습니다.
-
-<br>
 
 ## ⚒️ 기술 스택
 
 | 분류 | 사용 기술 |
 |---|---|
-| **Language · Framework** | ![Java](https://img.shields.io/badge/Java_21-007396?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=flat-square&logo=springsecurity&logoColor=white) ![JPA](https://img.shields.io/badge/JPA_·_Hibernate-59666C?style=flat-square&logo=hibernate&logoColor=white) |
-| **AI** | ![Spring AI](https://img.shields.io/badge/Spring_AI_2.0-6DB33F?style=flat-square&logo=spring&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_gpt--5--mini-412991?style=flat-square&logo=openaigym&logoColor=white) ![Resilience4j](https://img.shields.io/badge/Resilience4j-1F4E79?style=flat-square) |
-| **Data** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Redis](https://img.shields.io/badge/Redis_7-DC382D?style=flat-square&logo=redis&logoColor=white) ![Redisson](https://img.shields.io/badge/Redisson-C9302C?style=flat-square) |
-| **Payment** | ![PortOne](https://img.shields.io/badge/PortOne-0B1EFF?style=flat-square) |
-| **Test · Quality** | ![JUnit5](https://img.shields.io/badge/JUnit_5-25A162?style=flat-square&logo=junit5&logoColor=white) ![Mockito](https://img.shields.io/badge/Mockito-78A641?style=flat-square) ![SonarCloud](https://img.shields.io/badge/SonarCloud-F3702A?style=flat-square&logo=sonarqubecloud&logoColor=white) |
+| **Language · Framework** | ![Java](https://img.shields.io/badge/Java_21-007396?style=flat-square&logo=openjdk&logoColor=white) ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.1-6DB33F?style=flat-square&logo=springboot&logoColor=white) ![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=flat-square&logo=springsecurity&logoColor=white) ![JPA](https://img.shields.io/badge/JPA_·_Hibernate-59666C?style=flat-square&logo=hibernate&logoColor=white) ![QueryDSL](https://img.shields.io/badge/QueryDSL_7-0769AD?style=flat-square) |
+| **AI** | ![Spring AI](https://img.shields.io/badge/Spring_AI_2.0-6DB33F?style=flat-square&logo=spring&logoColor=white) ![OpenAI](https://img.shields.io/badge/OpenAI_gpt--6--luna-412991?style=flat-square&logo=openaigym&logoColor=white) ![Resilience4j](https://img.shields.io/badge/Resilience4j-1F4E79?style=flat-square) |
+| **Data** | ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=flat-square&logo=postgresql&logoColor=white) ![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=flat-square&logo=flyway&logoColor=white) ![Redis](https://img.shields.io/badge/Redis_7-DC382D?style=flat-square&logo=redis&logoColor=white) ![Redisson](https://img.shields.io/badge/Redisson-C9302C?style=flat-square) |
+| **Auth** | ![JWT](https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white) ![BCrypt](https://img.shields.io/badge/BCrypt-555555?style=flat-square) ![OAuth](https://img.shields.io/badge/Google_·_Kakao_OAuth-4285F4?style=flat-square) |
+| **Payment · Mail** | ![PortOne](https://img.shields.io/badge/PortOne-0B1EFF?style=flat-square) ![SES](https://img.shields.io/badge/AWS_SES-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white) |
+| **Observability** | ![Micrometer](https://img.shields.io/badge/Micrometer-1F4E79?style=flat-square) ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat-square&logo=prometheus&logoColor=white) ![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat-square&logo=grafana&logoColor=white) ![Loki](https://img.shields.io/badge/Loki_·_CloudWatch_Logs-F46800?style=flat-square&logo=grafana&logoColor=white) |
+| **Test · Quality** | ![JUnit5](https://img.shields.io/badge/JUnit_5-25A162?style=flat-square&logo=junit5&logoColor=white) ![Mockito](https://img.shields.io/badge/Mockito-78A641?style=flat-square) ![k6](https://img.shields.io/badge/k6-7D64FF?style=flat-square&logo=k6&logoColor=white) ![SonarCloud](https://img.shields.io/badge/SonarCloud-F3702A?style=flat-square&logo=sonarqubecloud&logoColor=white) ![CodeRabbit](https://img.shields.io/badge/CodeRabbit-FF570A?style=flat-square) |
 | **Build · Infra** | ![Gradle](https://img.shields.io/badge/Gradle-02303A?style=flat-square&logo=gradle&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white) ![AWS](https://img.shields.io/badge/AWS-232F3E?style=flat-square&logo=amazonwebservices&logoColor=white) ![Terraform](https://img.shields.io/badge/Terraform-844FBA?style=flat-square&logo=terraform&logoColor=white) |
+
+<sub>AWS는 EC2(ARM) + ASG + ALB, RDS(Multi-AZ), ElastiCache(복제본), S3 + CloudFront, SSM, ECR을 씁니다. 배포는 이미지를 ECR에 올린 뒤 ASG 인스턴스를 교체하는 방식입니다.</sub>
 
 <br>
 
-## 👤 작업 파트
+## 👥 담당 영역
 
-| 파트 | 맡은 일 |
-|---|---|
-| 회원 · 인프라 | 가입 · 로그인 · JWT, 공통 응답 · 에러 코드, Docker, CI/CD |
-| 상품 · 견적 | 상품 · 재료 · 카테고리, 상품 매칭, 견적 발급 |
-| 재고 · 주문 | 재고 선점 · 동시성, 주문 생성 · 상태 관리 |
-| 결제 · 배송 | 포트원 결제, 웹훅, 환불, 배송 |
-| AI · 채팅 · 리뷰 | 채팅, LLM 연동 · 장애 대응, 견적 요청, 리뷰 근거 |
+| 팀원 | 담당 | 한 일 | 확인할 곳 |
+|---|---|---|---|
+| 신원열 | 회원 · 인증 | JWT 로그인, 리프레시 토큰 재발급(교체 직후 재요청은 세션 유지, 옛 토큰 재사용은 세션 삭제), 가입 IP 제한, 소셜 로그인 | [회원 · 인프라 블로그](https://github.com/spa-2/zelo/wiki/회원-인프라) |
+| | 인프라 · 배포 | Terraform으로 VPC, ALB, ASG, RDS, ElastiCache, CloudFront 구성, GitHub Actions + OIDC 배포 | [AWS 인프라 구성](https://github.com/spa-2/zelo/wiki/AWS-인프라-구성), [Terraform 구성](https://github.com/spa-2/zelo/wiki/테라폼-구성) |
+| | 장애 · 성능 검증 | RDS·Redis failover 측정, failover 뒤 분산락이 풀리지 않던 문제 조사, k6 부하 테스트 | [장애 복구 테스트](docs/failover-test/REPORT.md), [부하 테스트](load-test/README.md) |
+| | 관측 | Micrometer 지표, Prometheus, Loki·CloudWatch 로그, Grafana 대시보드 | [로깅 · 지표 가이드](docs/logging-metrics-guide.md) |
 
 <br>
 
@@ -142,6 +113,7 @@ flowchart LR
 | [AWS 인프라 구성](https://github.com/spa-2/zelo/wiki/AWS-인프라-구성) | 구성도, 배포·접속 흐름, 보안 경계, 한계 |
 | [AWS 인프라 선택 근거](https://github.com/spa-2/zelo/wiki/aws-인프라) | 왜 AWS, EC2, SES, S3+CloudFront인가 |
 | [Terraform 구성](https://github.com/spa-2/zelo/wiki/테라폼-구성) | 파일 구성, 변수, 실행 순서 |
+| [장애 복구 테스트](docs/failover-test/REPORT.md) | RDS·Redis failover 측정 결과, 발견한 문제와 개선 |
 | [회원 · 인프라 블로그](https://github.com/spa-2/zelo/wiki/회원-인프라) | 회원·인증과 인프라 개발 기록 |
 | [상품 · 견적 블로그](https://github.com/spa-2/zelo/wiki/상품-견적) | 상품 관리와 견적 개발 기록 |
 | [재고 · 주문 블로그](https://github.com/spa-2/zelo/wiki/재고-주문) | 재고 처리와 주문 개발 기록 |

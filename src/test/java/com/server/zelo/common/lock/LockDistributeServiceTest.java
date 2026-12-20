@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
@@ -131,5 +132,52 @@ class LockDistributeServiceTest {
             // 다른 테스트에 인터럽트 상태가 남지 않게 비움
             Thread.interrupted();
         }
+    }
+
+    @Test
+    void 락_해제에_실패해도_로직의_결과를_그대로_반환한다() throws InterruptedException {
+        // given
+        given(redissonClient.getLock(KEY)).willReturn(lock);
+        given(lock.tryLock(3, 60, TimeUnit.SECONDS)).willReturn(true);
+        given(lock.isHeldByCurrentThread()).willReturn(true);
+        willThrow(new IllegalStateException("unlock fail")).given(lock).unlock();
+
+        // when
+        String result = lockDistributeService.execute(KEY, () -> "result");
+
+        // then
+        assertThat(result).isEqualTo("result");
+    }
+
+    @Test
+    void 락_해제에_실패해도_로직의_원래_예외를_덮어쓰지_않는다() throws InterruptedException {
+        // given
+        given(redissonClient.getLock(KEY)).willReturn(lock);
+        given(lock.tryLock(3, 60, TimeUnit.SECONDS)).willReturn(true);
+        given(lock.isHeldByCurrentThread()).willReturn(true);
+        willThrow(new IllegalStateException("unlock fail")).given(lock).unlock();
+        Supplier<String> failing = () -> {
+            throw new IllegalArgumentException("business fail");
+        };
+
+        // when & then
+        assertThatThrownBy(() -> lockDistributeService.execute(KEY, failing))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("business fail");
+    }
+
+    @Test
+    void 소유_확인에_실패해도_로직의_결과를_그대로_반환한다() throws InterruptedException {
+        // given
+        given(redissonClient.getLock(KEY)).willReturn(lock);
+        given(lock.tryLock(3, 60, TimeUnit.SECONDS)).willReturn(true);
+        given(lock.isHeldByCurrentThread()).willThrow(new IllegalStateException("redis down"));
+
+        // when
+        String result = lockDistributeService.execute(KEY, () -> "result");
+
+        // then
+        assertThat(result).isEqualTo("result");
+        then(lock).should(never()).unlock();
     }
 }

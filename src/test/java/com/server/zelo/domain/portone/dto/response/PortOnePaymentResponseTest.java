@@ -10,7 +10,7 @@ class PortOnePaymentResponseTest {
     void 카드_결제면_카드사_이름을_반환한다() {
         // given
         PortOnePaymentResponse response = response(new PortOnePaymentResponse.Method(
-                new PortOnePaymentResponse.Card("신한카드"), null, null));
+                new PortOnePaymentResponse.Method.Card("신한카드"), null, null));
 
         // when // then
         assertThat(response.methodName()).isEqualTo("신한카드");

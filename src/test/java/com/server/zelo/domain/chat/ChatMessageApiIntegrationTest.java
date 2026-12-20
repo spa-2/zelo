@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -305,6 +306,7 @@ class ChatMessageApiIntegrationTest {
     private ResultActions send(Long userId, Long roomId, String text) throws Exception {
         return mockMvc.perform(post("/api/chat/rooms/{roomId}/messages", roomId)
                 .header("Authorization", "Bearer " + jwtUtil.createAccessToken(userId, UserRole.BASIC))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"" + text + "\"}"));
     }

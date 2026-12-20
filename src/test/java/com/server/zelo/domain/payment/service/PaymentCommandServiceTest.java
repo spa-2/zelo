@@ -45,12 +45,12 @@ import static org.mockito.Mockito.never;
 @ExtendWith(MockitoExtension.class)
 class PaymentCommandServiceTest {
 
-    private static final Long PAYMENT_METHOD_ID = 3L;
-    private static final String BILLING_KEY = "billing-key-1";
-    private static final String ORDER_NAME = "티셔츠 외 1건";
     private static final Long USER_ID = 1L;
     private static final Long ORDER_ID = 10L;
     private static final Long AMOUNT = 32_000L;
+    private static final Long PAYMENT_METHOD_ID = 3L;
+    private static final String ORDER_NAME = "티셔츠 외 1건";
+    private static final String BILLING_KEY = "billing-key-1";
     private static final String PORTONE_ID = "payment-uuid-1";
     private static final LocalDateTime PAID_AT = LocalDateTime.of(2026, 10, 19, 12, 0);
     private static final ShippingAddress SHIPPING_ADDRESS =
@@ -167,6 +167,25 @@ class PaymentCommandServiceTest {
     }
 
     @Test
+    void 포트원_결제가_취소면_결제만_취소하고_주문은_유지한다() {
+        // given
+        given(paymentService.startConfirm(PORTONE_ID)).willReturn(Payment.of(ORDER_ID, PORTONE_ID, AMOUNT));
+        given(portOneClient.getPayment(PORTONE_ID))
+                .willReturn(PortOnePayment.of(PORTONE_ID, PortOnePaymentStatus.CANCELLED, AMOUNT, null));
+
+        // when
+        PaymentStatus status = paymentCommandService.confirmPayment(PORTONE_ID);
+
+        // then
+        assertThat(status).isEqualTo(PaymentStatus.CANCELED);
+        then(paymentService).should().cancel(PORTONE_ID, AMOUNT);
+        then(orderCommandService).shouldHaveNoInteractions();
+        then(paymentService).should(never()).fail(any(), any());
+        then(portOneClient).should(never()).cancelPayment(anyString(), anyString());
+        then(deliveryService).shouldHaveNoInteractions();
+    }
+
+    @Test
     void 포트원_결제가_아직_진행_중이면_아무것도_반영하지_않는다() {
         // given
         given(paymentService.startConfirm(PORTONE_ID)).willReturn(Payment.of(ORDER_ID, PORTONE_ID, AMOUNT));
@@ -234,25 +253,6 @@ class PaymentCommandServiceTest {
         then(paymentService).should(never()).startConfirm(anyString());
         then(portOneClient).shouldHaveNoInteractions();
         then(orderCommandService).shouldHaveNoInteractions();
-        then(deliveryService).shouldHaveNoInteractions();
-    }
-
-    @Test
-    void 포트원_결제가_취소면_결제만_취소하고_주문은_유지한다() {
-        // given
-        given(paymentService.startConfirm(PORTONE_ID)).willReturn(Payment.of(ORDER_ID, PORTONE_ID, AMOUNT));
-        given(portOneClient.getPayment(PORTONE_ID))
-                .willReturn(PortOnePayment.of(PORTONE_ID, PortOnePaymentStatus.CANCELLED, AMOUNT, null));
-
-        // when
-        PaymentStatus status = paymentCommandService.confirmPayment(PORTONE_ID);
-
-        // then
-        assertThat(status).isEqualTo(PaymentStatus.CANCELED);
-        then(paymentService).should().cancel(PORTONE_ID, AMOUNT);
-        then(orderCommandService).shouldHaveNoInteractions();
-        then(paymentService).should(never()).fail(any(), any());
-        then(portOneClient).should(never()).cancelPayment(anyString(), anyString());
         then(deliveryService).shouldHaveNoInteractions();
     }
 

@@ -75,6 +75,7 @@ class RefreshTokenServiceTest {
 
         // then
         then(refreshTokenRepository).should(never()).delete(anyLong());
+        then(refreshTokenRepository).should(never()).isRotated(anyString());
         then(refreshTokenRepository).should(never()).isSuperseded(anyString());
     }
 
@@ -82,6 +83,7 @@ class RefreshTokenServiceTest {
     void 다른_기기_로그인으로_낡아진_토큰이면_LOGGED_IN_ELSEWHERE_예외가_발생하고_세션은_건드리지_않는다() {
         // given
         given(refreshTokenRepository.rotateIfMatches(1L, "presented", "newToken")).willReturn(false);
+        given(refreshTokenRepository.isRotated("presented")).willReturn(false);
         given(refreshTokenRepository.isSuperseded("presented")).willReturn(true);
 
         // when & then
@@ -97,6 +99,7 @@ class RefreshTokenServiceTest {
     void 저장된_토큰이_없으면_INVALID_TOKEN_예외가_발생하고_세션을_만들지_않는다() {
         // given
         given(refreshTokenRepository.rotateIfMatches(1L, "presented", "newToken")).willReturn(false);
+        given(refreshTokenRepository.isRotated("presented")).willReturn(false);
         given(refreshTokenRepository.isSuperseded("presented")).willReturn(false);
         given(refreshTokenRepository.exists(1L)).willReturn(false);
 
@@ -106,16 +109,12 @@ class RefreshTokenServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_TOKEN);
         then(refreshTokenRepository).should(never()).delete(anyLong());
-        // 키가 없는데 rotated 표식을 보고 409를 주면 로그아웃한 세션이 재시도해도 되는 것처럼 보이므로 확인하지 않음
-        then(refreshTokenRepository).should(never()).isRotated(anyString());
     }
 
     @Test
     void 방금_교체된_토큰이면_TOKEN_ALREADY_ROTATED_예외가_발생하고_세션은_삭제하지_않는다() {
         // given
         given(refreshTokenRepository.rotateIfMatches(1L, "presented", "newToken")).willReturn(false);
-        given(refreshTokenRepository.isSuperseded("presented")).willReturn(false);
-        given(refreshTokenRepository.exists(1L)).willReturn(true);
         given(refreshTokenRepository.isRotated("presented")).willReturn(true);
 
         // when & then
@@ -125,15 +124,18 @@ class RefreshTokenServiceTest {
                 .isEqualTo(ErrorCode.TOKEN_ALREADY_ROTATED);
         // 동시 요청이나 재시도일 수 있어서 정상 세션을 지우면 안 됨
         then(refreshTokenRepository).should(never()).delete(anyLong());
+        // rotated를 가장 먼저 확인하므로 나머지 조회는 하지 않음
+        then(refreshTokenRepository).should(never()).isSuperseded(anyString());
+        then(refreshTokenRepository).should(never()).exists(anyLong());
     }
 
     @Test
     void 표식이_사라진_뒤_교체된_토큰이_재사용되면_TOKEN_REUSED_예외가_발생하고_현재_토큰을_삭제한다() {
         // given
         given(refreshTokenRepository.rotateIfMatches(1L, "presented", "newToken")).willReturn(false);
+        given(refreshTokenRepository.isRotated("presented")).willReturn(false);
         given(refreshTokenRepository.isSuperseded("presented")).willReturn(false);
         given(refreshTokenRepository.exists(1L)).willReturn(true);
-        given(refreshTokenRepository.isRotated("presented")).willReturn(false);
 
         // when & then
         assertThatThrownBy(() -> refreshTokenService.rotateToken(1L, "presented", "newToken"))

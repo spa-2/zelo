@@ -43,7 +43,7 @@ public record QuoteCardPayload(
                 .map(substitute -> new Substitute(substitute.name(), substitute.soldOutProductName(), toItem(substitute.item())))
                 .toList();
         List<BudgetOption> budgetOptions = !quote.overBudget() ? List.of() : quote.budgetOptions().stream()
-                .map(option -> new BudgetOption(option.productId(), toItem(option.item())))
+                .map(option -> new BudgetOption(option.currentProductId(), toItem(option.item())))
                 .toList();
         return new QuoteCardPayload(TYPE, quote.quoteId(), quote.menuName(), labels(quote.conditions()),
                 items, excludedItems, substitutes, quote.budget(), quote.overBudget(), budgetOptions,

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
@@ -51,9 +52,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 class ChatMessageCommandServiceTest {
 
     private static final String KEY = "7f3c2a9e-1b4d-4c8a-9e6f-2d5b8a1c3e70";
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 27, 12, 0);
     // [다시 시도]는 서버가 FALLBACK 메시지 ID(42)로 키를 만든다
     private static final String RETRY_KEY = UUID.nameUUIDFromBytes("retry:42".getBytes(StandardCharsets.UTF_8)).toString();
-    private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 27, 12, 0);
 
     @Mock
     private QuoteService quoteService;
@@ -84,6 +85,7 @@ class ChatMessageCommandServiceTest {
     @Test
     void 메시지는_횟수_확인_사용자_메시지_저장_앞_대화_조회_답변_순서로_처리한다() {
         // given
+        runOnceExecutesWork();
         List<ChatMessage> history = List.of(ChatMessage.of(10L, ChatSender.USER, "초등학생 둘이랑 셋이 김치볶음밥"));
         ChatMessageResponse answer = response(43L, "백김치로 준비할게요.");
         given(chatMessageService.createUserMessage(10L, 1L, "그거 맵지 않게 해 줘"))
@@ -93,7 +95,7 @@ class ChatMessageCommandServiceTest {
                 .willAnswer(invocation -> applyToResponse(invocation.getArgument(4), answer));
 
         // when
-        ChatMessageResponse response = chatMessageCommandService.sendMessage(10L, 1L, "그거 맵지 않게 해 줘");
+        ChatMessageResponse response = chatMessageCommandService.sendMessage(10L, 1L, "그거 맵지 않게 해 줘", KEY);
 
         // then: 이번 메시지는 user로 따로 보내므로 앞 대화는 방금 저장한 메시지 앞까지만 조회한다
         InOrder order = inOrder(chatRateLimitService, chatMessageService, chatReplyCommandService);
@@ -107,11 +109,12 @@ class ChatMessageCommandServiceTest {
     @Test
     void 방_접근_권한이_없으면_답변을_만들지_않는다() {
         // given
+        runOnceExecutesWork();
         given(chatMessageService.createUserMessage(10L, 2L, "안녕"))
                 .willThrow(new BusinessException(ErrorCode.CHAT_ROOM_ACCESS_DENIED));
 
         // when & then
-        assertThatThrownBy(() -> chatMessageCommandService.sendMessage(10L, 2L, "안녕"))
+        assertThatThrownBy(() -> chatMessageCommandService.sendMessage(10L, 2L, "안녕", KEY))
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.CHAT_ROOM_ACCESS_DENIED));
         then(chatReplyCommandService).shouldHaveNoInteractions();
@@ -120,10 +123,11 @@ class ChatMessageCommandServiceTest {
     @Test
     void 횟수_제한에_걸리면_사용자_메시지를_저장하지_않고_답변을_만들지_않는다() {
         // given
+        runOnceExecutesWork();
         willThrow(rateLimited()).given(chatRateLimitService).validateLimit(1L);
 
         // when & then
-        assertThatThrownBy(() -> chatMessageCommandService.sendMessage(10L, 1L, "안녕", null))
+        assertThatThrownBy(() -> chatMessageCommandService.sendMessage(10L, 1L, "안녕", KEY))
                 .isInstanceOfSatisfying(RateLimitExceededException.class,
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.CHAT_RATE_LIMITED));
         then(chatMessageService).shouldHaveNoInteractions();
@@ -133,6 +137,7 @@ class ChatMessageCommandServiceTest {
     @Test
     void 새_대화는_방과_첫_메시지를_저장하고_앞_대화_없이_답하며_답하는_동안만_로그에_방_ID를_붙인다() {
         // given
+        runOnceExecutesWork();
         ChatMessageResponse answer = response(44L, "소고기와 간장이 필요해요.");
         given(chatMessageService.createRoomWithFirstMessage(1L, "불고기 재료")).willReturn(userMessage(77L, 5L, "불고기 재료"));
         given(chatReplyCommandService.<StartChatResponse>replyTo(eq(77L), eq(1L), eq(List.of()), eq("불고기 재료"), any()))
@@ -142,7 +147,7 @@ class ChatMessageCommandServiceTest {
                 });
 
         // when
-        StartChatResponse response = chatMessageCommandService.startChat(1L, "불고기 재료");
+        StartChatResponse response = chatMessageCommandService.startChat(1L, "불고기 재료", KEY);
 
         // then
         InOrder order = inOrder(chatRateLimitService, chatMessageService, chatReplyCommandService);
@@ -158,6 +163,7 @@ class ChatMessageCommandServiceTest {
     @Test
     void 새_대화의_답변이_실패해도_실패_응답의_data는_새_방_ID를_담는_모양으로_만든다() {
         // given: 답변 쪽은 LLM이 실패하면 넘겨받은 변환으로 data를 만든다
+        runOnceExecutesWork();
         ChatMessageResponse fallback = response(45L, "지금은 답변을 드리기 어려워요.");
         given(chatMessageService.createRoomWithFirstMessage(1L, "안녕")).willReturn(userMessage(77L, 5L, "안녕"));
         given(chatReplyCommandService.replyTo(eq(77L), eq(1L), eq(List.of()), eq("안녕"), any()))
@@ -167,7 +173,7 @@ class ChatMessageCommandServiceTest {
                 });
 
         // when & then
-        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, "안녕"))
+        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, "안녕", KEY))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> {
                     assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.AI_CIRCUIT_OPEN);
                     assertThat(exception.getData()).isEqualTo(StartChatResponse.of(77L, fallback));
@@ -178,39 +184,49 @@ class ChatMessageCommandServiceTest {
     @Test
     void 새_대화의_첫_메시지_저장이_실패하면_답변을_만들지_않는다() {
         // given
+        runOnceExecutesWork();
         given(chatMessageService.createRoomWithFirstMessage(1L, " ")).willThrow(new BusinessException(ErrorCode.INVALID_INPUT));
 
         // when & then
-        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, " ")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, " ", KEY)).isInstanceOf(BusinessException.class);
         then(chatReplyCommandService).shouldHaveNoInteractions();
     }
 
     @Test
     void 새_대화가_횟수_제한에_걸리면_방을_만들지_않는다() {
         // given
+        runOnceExecutesWork();
         willThrow(rateLimited()).given(chatRateLimitService).validateLimit(1L);
 
         // when & then
-        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, "불고기 재료", null))
+        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, "불고기 재료", KEY))
                 .isInstanceOf(RateLimitExceededException.class);
         then(chatMessageService).shouldHaveNoInteractions();
         then(chatReplyCommandService).shouldHaveNoInteractions();
     }
 
     @Test
-    void 멱등_키가_없으면_멱등_처리_없이_바로_처리한다() {
-        // given
-        ChatMessageResponse answer = response(43L, "답변");
-        given(chatMessageService.createUserMessage(10L, 1L, "안녕")).willReturn(userMessage(10L, 5L, "안녕"));
-        given(chatReplyCommandService.<ChatMessageResponse>replyTo(eq(10L), eq(1L), any(), eq("안녕"), any()))
-                .willAnswer(invocation -> applyToResponse(invocation.getArgument(4), answer));
-
-        // when
-        ChatMessageResponse response = chatMessageCommandService.sendMessage(10L, 1L, "안녕", null);
-
-        // then
-        assertThat(response).isSameAs(answer);
+    void 메시지_전송에_멱등_키가_없으면_아무것도_처리하지_않고_거절한다() {
+        // when & then
+        assertThatThrownBy(() -> chatMessageCommandService.sendMessage(10L, 1L, "안녕", null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        then(chatRateLimitService).shouldHaveNoInteractions();
+        then(chatMessageService).shouldHaveNoInteractions();
         then(chatIdempotencyService).shouldHaveNoInteractions();
+        then(chatReplyCommandService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 새_대화에_멱등_키가_없으면_방을_만들지_않고_거절한다() {
+        // when & then
+        assertThatThrownBy(() -> chatMessageCommandService.startChat(1L, "불고기 재료", null))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        then(chatRateLimitService).shouldHaveNoInteractions();
+        then(chatMessageService).shouldHaveNoInteractions();
+        then(chatIdempotencyService).shouldHaveNoInteractions();
+        then(chatReplyCommandService).shouldHaveNoInteractions();
     }
 
     @Test
@@ -430,6 +446,12 @@ class ChatMessageCommandServiceTest {
         assertThat(response).isSameAs(messages);
         then(quoteService).should(never()).findQuote(any());
         then(orderService).should(never()).findOrderedQuoteIds(any());
+    }
+
+    // 멱등 처리는 처음 들어온 정상 요청이라고 가정하여 실행한다. 이 테스트들은 작업 안(횟수 확인, 저장, 답변)을 보는 목적이다.
+    private void runOnceExecutesWork() {
+        given(chatIdempotencyService.runOnce(anyLong(), eq(KEY), anyString(), any(), any(), any(), any()))
+                .willAnswer(invocation -> invocation.<Function<Runnable, Object>>getArgument(3).apply(() -> { }));
     }
 
     // 답변 쪽은 넘겨받은 변환으로 AI 메시지를 응답 모양으로 바꾼다

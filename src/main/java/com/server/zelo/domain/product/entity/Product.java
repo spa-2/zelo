@@ -65,7 +65,7 @@ public class Product extends BaseTimeEntity {
     @Column(name = "content_amount", nullable = false)
     private Integer contentAmount;
 
-    // 사람이 읽는 판매 단위 ex: 1kg, 10구, 1단. 견적과 주문 상품(order_items.product_unit)에 그대로 복사한다
+    // 사람이 읽는 판매 단위 ex: 1kg, 10구, 1단. 견적 항목(QuoteItem.productUnit)에 복사하고, 주문 상품(order_items.product_unit)에는 확인한 견적의 값이 저장된다
     @Column(name = "unit_label", nullable = false, length = 20)
     private String unitLabel;
 

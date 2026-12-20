@@ -32,23 +32,23 @@ import static org.mockito.Mockito.times;
 @ExtendWith(MockitoExtension.class)
 class WebhookCommandServiceTest {
 
+    private static final String BODY = "{}";
     private static final String WEBHOOK_ID = "wh-1";
     private static final String PORTONE_ID = "payment-uuid-1";
-    private static final String BODY = "{}";
     private static final WebhookRequest REQUEST =
             new WebhookRequest("Transaction.Paid", new WebhookRequest.Data(PORTONE_ID));
-
-    @Mock
-    private PaymentFacade paymentFacade;
-
-    @Mock
-    private WebhookEventService webhookEventService;
 
     @Mock
     private RefundFacade refundFacade;
 
     @Mock
+    private PaymentFacade paymentFacade;
+
+    @Mock
     private PaymentService paymentService;
+
+    @Mock
+    private WebhookEventService webhookEventService;
 
     private WebhookCommandService webhookCommandService;
 

@@ -19,14 +19,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 🌼재고 필드🌼
+ * 재고 필드
  *
- * <ul>
- *   <li>{@code stockQuantity}: 실재고. 선점 수량을 포함한 전체 재고 수량</li>
- *   <li>{@code reservedQuantity}: 선점 재고. 결제 대기 주문에 확보해 둔 수량</li>
- *   <li>{@code availableQuantity}: 가용 재고. 추가 주문이 가능한 수량. 실재고 - 선점</li>
- *   <li>{@code version}: 낙관적 락 충돌 검사에 사용하는 버전</li>
- * </ul>
+ * - stockQuantity: 실재고. 선점 수량을 포함한 전체 재고 수량
+ * - reservedQuantity: 선점 재고. 결제 대기 주문에 확보해 둔 수량
+ * - availableQuantity: 가용 재고. 추가 주문이 가능한 수량. 실재고 - 선점
+ * - version: 낙관적 락 충돌 검사에 사용하는 버전
  */
 @Getter
 @Entity

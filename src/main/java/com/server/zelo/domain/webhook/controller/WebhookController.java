@@ -24,7 +24,7 @@ public class WebhookController {
     private final WebhookCommandService webhookCommandService;
     private final PortOneWebhookVerifier portOneWebhookVerifier;
 
-    // 서명은 포트원이 보낸 본문 그대로 계산해야 해서 원문으로 받는다
+    // 서명은 포트원이 보낸 본문 그대로 계산해야 해서 dto가 아닌 원문 String으로 받는다
     @PostMapping("/webhook")
     public ResponseEntity<ApiResponse<Void>> receiveWebhook(
             @RequestHeader(name = "webhook-id", required = false) String webhookId,

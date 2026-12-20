@@ -13,12 +13,12 @@ public record PortOneBillingKey(
         String customerId
 ) {
 
-    private static final String ISSUED = "ISSUED";
-    private static final String CARD = "BillingKeyPaymentMethodCard";
-    private static final String DEFAULT_CARD_NAME = "카드";
     private static final int SUFFIX_LENGTH = 4;
+    private static final String ISSUED = "ISSUED";
     private static final int DISPLAY_NAME_MAX_LENGTH = 50;
+    private static final String DEFAULT_CARD_NAME = "카드";
     private static final String CUSTOMER_ID_PREFIX = "user-";
+    private static final String CARD = "BillingKeyPaymentMethodCard";
 
     public static PortOneBillingKey of(String billingKey, PaymentMethodType type, String displayName, String customerId) {
         return new PortOneBillingKey(billingKey, type, displayName, customerId);

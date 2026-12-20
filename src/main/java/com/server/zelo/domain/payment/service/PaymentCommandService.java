@@ -30,12 +30,12 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class PaymentCommandService {
 
-    private static final String AMOUNT_MISMATCH_REASON = "결제 금액 불일치";
-    private static final String CLOSED_ORDER_REASON = "결제 대기 중이 아닌 주문";
     private static final String NO_REASON = "NONE";
-    private static final String LATE_PAID_REASON = "실패 처리 후 늦게 승인된 결제";
-    private static final String CONFIRM_REASON = "결제 결과를 확인하지 못했습니다";
     private static final String EXPIRED_REASON = "결제 대기 시간 만료";
+    private static final String AMOUNT_MISMATCH_REASON = "결제 금액 불일치";
+    private static final String CONFIRM_REASON = "결제 결과를 확인하지 못했습니다";
+    private static final String CLOSED_ORDER_REASON = "결제 대기 중이 아닌 주문";
+    private static final String LATE_PAID_REASON = "실패 처리 후 늦게 승인된 결제";
 
     private final OrderService orderService;
     private final PortOneClient portOneClient;
@@ -57,9 +57,13 @@ public class PaymentCommandService {
     // 포트원 호출은 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 하고, 상태 반영만 트랜잭션으로 묶는다
     public PaymentStatus confirmPayment(String portoneId) {
         Payment payment = transactionOperations.execute(status -> paymentService.startConfirm(portoneId));
+
+        // 이미 결제 처리가 된 상태
         if (payment.isPaid()) {
             return PaymentStatus.PAID;
         }
+
+        // 결제가 실패나 취소인데 확인 요청이 들어오면 pg에 확인을 하여 돈이 지불 되었다면 환불을 진행
         if (payment.isConfirmed()) {
             return refundIfLatePaid(payment);
         }
@@ -67,41 +71,8 @@ public class PaymentCommandService {
         PortOnePayment pgPayment = portOneClient.getPayment(portoneId);
         Long orderId = payment.getOrderId();
 
-        if (pgPayment.isPaid() && !isPaymentPending(orderId)) {
-            // 주문이 먼저 닫혀 반영할 수 없으니 돈을 돌려주고 결제만 취소로 맞춘다
-            log.warn("닫힌 주문의 결제를 환불 portoneId={} orderId={}", portoneId, orderId);
-            portOneClient.cancelPayment(portoneId, CLOSED_ORDER_REASON);
-            transactionOperations.executeWithoutResult(
-                    status -> paymentService.cancel(portoneId, pgPayment.amount()));
-            createPaymentCard(orderId, PaymentStatus.CANCELED, PaymentCardPayload.ORDER_CLOSED, pgPayment.amount(), null);
-            countResult(PaymentStatus.CANCELED, PaymentCardPayload.ORDER_CLOSED);
-            return PaymentStatus.CANCELED;
-        }
-
-        if (pgPayment.isPaid() && payment.isAmountMatched(pgPayment.amount())) {
-            transactionOperations.executeWithoutResult(status -> {
-                paymentService.complete(portoneId, pgPayment.amount(), pgPayment.paidAt(), pgPayment.methodName());
-                orderCommandService.completePayment(orderId);
-                createDelivery(orderId);
-            });
-            createPaymentCard(orderId, PaymentStatus.PAID, null, pgPayment.amount(), pgPayment.paidAt());
-            log.info("결제 승인 portoneId={} orderId={} amount={}", portoneId, orderId, pgPayment.amount());
-            countResult(PaymentStatus.PAID, NO_REASON);
-            return PaymentStatus.PAID;
-        }
-
         if (pgPayment.isPaid()) {
-            // 돈이 이미 빠져나갔으므로 실패 처리 전에 환불부터 요청한다
-            log.error("결제 금액 불일치로 환불 portoneId={} orderId={} expected={} actual={}",
-                    portoneId, orderId, payment.getAmount(), pgPayment.amount());
-            portOneClient.cancelPayment(portoneId, AMOUNT_MISMATCH_REASON);
-            transactionOperations.executeWithoutResult(status -> {
-                paymentService.cancel(portoneId, pgPayment.amount());
-                orderCommandService.cancel(orderId);
-            });
-            createPaymentCard(orderId, PaymentStatus.CANCELED, PaymentCardPayload.AMOUNT_MISMATCH, pgPayment.amount(), null);
-            countResult(PaymentStatus.CANCELED, PaymentCardPayload.AMOUNT_MISMATCH);
-            return PaymentStatus.CANCELED;
+            return applyPaid(payment, pgPayment);
         }
 
         if (pgPayment.isFailed()) {
@@ -119,7 +90,6 @@ public class PaymentCommandService {
 
         // 결제창 진행 중 등은 확인 대기로 두고 웹훅이나 스케줄러가 다시 확인한다
         return PaymentStatus.CONFIRM_PENDING;
-
     }
 
     // 빌링키로 결제하고 결과는 일반 결제처럼 포트원 재조회로 반영한다
@@ -146,7 +116,8 @@ public class PaymentCommandService {
         }
         return confirmPayment(portoneId);
     }
-        private boolean isPaymentPending(Long orderId) {
+
+    private boolean isPaymentPending(Long orderId) {
         return orderService.getOrderWithItems(orderId).getStatus() == OrderStatus.PAYMENT_PENDING;
     }
 
@@ -177,6 +148,26 @@ public class PaymentCommandService {
             log.warn("결제 결과 카드 저장 실패 orderId={} status={}", orderId, paymentStatus, e);
         }
     }
+
+    // 확인 요청과 웹훅이 모두 오지 않은 결제를 포트원에 다시 확인한다
+    public PaymentStatus closeReady(String portoneId) {
+        Payment payment = paymentService.getPayment(portoneId);
+        // 락 대기 중 이미 처리됐을 수 있다
+        if (!payment.isReady()) {
+            return payment.getStatus();
+        }
+        // confirmPayment는 확인 대기로 먼저 바꾸므로 결제됐을 때만 넘긴다
+        if (isPaidInPortOne(portoneId)) {
+            return confirmPayment(portoneId);
+        }
+        // 결제창이 열려 있을 수 있어 주문이 닫힌 뒤에만 정리한다
+        if (isPaymentPending(payment.getOrderId())) {
+            return PaymentStatus.READY;
+        }
+        transactionOperations.executeWithoutResult(status -> paymentService.fail(portoneId, EXPIRED_REASON));
+        return PaymentStatus.FAILED;
+    }
+
 
     // 확인 대기 결제는 재결제 전에 결제 확인 락을 걸고 다시 조회해야 해서 결제 ID를 먼저 꺼낸다
     public Optional<String> findConfirmPendingPortoneId(Long userId, Long orderId) {
@@ -229,6 +220,47 @@ public class PaymentCommandService {
         return PaymentStatus.CANCELED;
     }
 
+    // 돈이 나간 결제는 반영할 수 없는 경우(주문 닫힘, 금액 불일치)를 먼저 걸러 환불하고 마지막에 승인한다
+    private PaymentStatus applyPaid(Payment payment, PortOnePayment pgPayment) {
+        String portoneId = payment.getPortoneId();
+        Long orderId = payment.getOrderId();
+
+        if (!isPaymentPending(orderId)) {
+            // 주문이 먼저 닫혀 반영할 수 없으니 돈을 돌려주고 결제만 취소로 맞춘다
+            log.warn("닫힌 주문의 결제를 환불 portoneId={} orderId={}", portoneId, orderId);
+            portOneClient.cancelPayment(portoneId, CLOSED_ORDER_REASON);
+            transactionOperations.executeWithoutResult(
+                    status -> paymentService.cancel(portoneId, pgPayment.amount()));
+            createPaymentCard(orderId, PaymentStatus.CANCELED, PaymentCardPayload.ORDER_CLOSED, pgPayment.amount(), null);
+            countResult(PaymentStatus.CANCELED, PaymentCardPayload.ORDER_CLOSED);
+            return PaymentStatus.CANCELED;
+        }
+
+        if (!payment.isAmountMatched(pgPayment.amount())) {
+            // 돈이 이미 빠져나갔으므로 실패 처리 전에 환불부터 요청한다
+            log.error("결제 금액 불일치로 환불 portoneId={} orderId={} expected={} actual={}",
+                    portoneId, orderId, payment.getAmount(), pgPayment.amount());
+            portOneClient.cancelPayment(portoneId, AMOUNT_MISMATCH_REASON);
+            transactionOperations.executeWithoutResult(status -> {
+                paymentService.cancel(portoneId, pgPayment.amount());
+                orderCommandService.cancel(orderId);
+            });
+            createPaymentCard(orderId, PaymentStatus.CANCELED, PaymentCardPayload.AMOUNT_MISMATCH, pgPayment.amount(), null);
+            countResult(PaymentStatus.CANCELED, PaymentCardPayload.AMOUNT_MISMATCH);
+            return PaymentStatus.CANCELED;
+        }
+
+        transactionOperations.executeWithoutResult(status -> {
+            paymentService.complete(portoneId, pgPayment.amount(), pgPayment.paidAt(), pgPayment.methodName());
+            orderCommandService.completePayment(orderId);
+            createDelivery(orderId);
+        });
+        createPaymentCard(orderId, PaymentStatus.PAID, null, pgPayment.amount(), pgPayment.paidAt());
+        log.info("결제 승인 portoneId={} orderId={} amount={}", portoneId, orderId, pgPayment.amount());
+        countResult(PaymentStatus.PAID, NO_REASON);
+        return PaymentStatus.PAID;
+    }
+
     private PaymentStatus failPayment(String portoneId, Long orderId, String failureReason) {
         transactionOperations.executeWithoutResult(status -> paymentService.fail(portoneId, failureReason));
         createPaymentCard(orderId, PaymentStatus.FAILED, null, null, null, failureReason);
@@ -250,25 +282,6 @@ public class PaymentCommandService {
         }
         log.warn("확인 대기가 오래된 결제를 실패 처리 portoneId={}", portoneId);
         return failPayment(portoneId, paymentService.getPayment(portoneId).getOrderId(), CONFIRM_REASON);
-    }
-
-    // 확인 요청과 웹훅이 모두 오지 않은 결제를 포트원에 다시 확인한다
-    public PaymentStatus closeReady(String portoneId) {
-        Payment payment = paymentService.getPayment(portoneId);
-        // 락 대기 중 이미 처리됐을 수 있다
-        if (!payment.isReady()) {
-            return payment.getStatus();
-        }
-        // confirmPayment는 확인 대기로 먼저 바꾸므로 결제됐을 때만 넘긴다
-        if (isPaidInPortOne(portoneId)) {
-            return confirmPayment(portoneId);
-        }
-        // 결제창이 열려 있을 수 있어 주문이 닫힌 뒤에만 정리한다
-        if (isPaymentPending(payment.getOrderId())) {
-            return PaymentStatus.READY;
-        }
-        transactionOperations.executeWithoutResult(status -> paymentService.fail(portoneId, EXPIRED_REASON));
-        return PaymentStatus.FAILED;
     }
 
     private boolean isPaidInPortOne(String portoneId) {

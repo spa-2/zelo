@@ -47,7 +47,7 @@ class GoogleSocialLoginClientTest {
                 "client-id", "client-secret", TOKEN_URI, USER_INFO_URI,
                 Duration.ofSeconds(1), Duration.ofSeconds(1));
         SocialApiMetrics socialApiMetrics = new SocialApiMetrics(new BusinessMetrics(meterRegistry));
-        client = new GoogleSocialLoginClient(socialApiMetrics, builder.build(), properties);
+        client = new GoogleSocialLoginClient(socialApiMetrics, builder.build(), properties, new SocialOAuthClientSupport());
     }
 
     private void expectTokenSuccess() {

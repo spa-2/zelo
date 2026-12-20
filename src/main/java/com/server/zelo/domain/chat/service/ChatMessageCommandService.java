@@ -1,6 +1,7 @@
 package com.server.zelo.domain.chat.service;
 
 import com.server.zelo.common.exception.BusinessException;
+import com.server.zelo.common.exception.ErrorCode;
 import com.server.zelo.common.monitoring.BusinessMetric;
 import com.server.zelo.common.monitoring.BusinessMetrics;
 import com.server.zelo.common.monitoring.LogContextInterceptor;
@@ -43,10 +44,6 @@ public class ChatMessageCommandService {
     private final ChatIdempotencyService chatIdempotencyService;
     private final ChatReplyCommandService chatReplyCommandService;
 
-    public ChatMessageResponse sendMessage(Long roomId, Long userId, String text) {
-        return processMessage(roomId, userId, text, () -> { });
-    }
-
     // onCommitted: 사용자 메시지를 커밋한 직후 부른다. 멱등 처리가 그 뒤의 실패를 "이미 저장된 요청"으로 구분하는 데 쓴다
     private ChatMessageResponse processMessage(Long roomId, Long userId, String text, Runnable onCommitted) {
         // 거절된 메시지가 답 없이 방에 남지 않게 저장 전에 센다
@@ -59,27 +56,26 @@ public class ChatMessageCommandService {
         return chatReplyCommandService.replyTo(roomId, userId, history, text, Function.identity());
     }
 
-    // 재전송으로 같은 메시지가 두 번 처리되지 않게 한다. 키가 없으면(화면이 아직 보내지 않으면) 지금처럼 처리한다
+    // 재전송으로 같은 메시지가 두 번 처리되지 않게 한다. 키가 없으면 어떤 요청이 재전송인지 알 수 없어 거절한다
     public ChatMessageResponse sendMessage(Long roomId, Long userId, String text, String idempotencyKey) {
-        if (idempotencyKey == null) {
-            return sendMessage(roomId, userId, text);
-        }
+        validateIdempotencyKeyExists(idempotencyKey);
         return chatIdempotencyService.runOnce(userId, idempotencyKey, "room:" + roomId + ":" + text,
                 onCommitted -> processMessage(roomId, userId, text, onCommitted),
                 response -> roomId, Function.identity(), firstResponse((savedRoomId, message) -> message));
     }
 
     public StartChatResponse startChat(Long userId, String text, String idempotencyKey) {
-        if (idempotencyKey == null) {
-            return startChat(userId, text);
-        }
+        validateIdempotencyKeyExists(idempotencyKey);
         return chatIdempotencyService.runOnce(userId, idempotencyKey, "start:" + text,
                 onCommitted -> processStart(userId, text, onCommitted),
                 StartChatResponse::roomId, StartChatResponse::message, firstResponse(StartChatResponse::of));
     }
 
-    public StartChatResponse startChat(Long userId, String text) {
-        return processStart(userId, text, () -> { });
+    // 헤더가 없으면 null로 들어온다. 형식(UUID) 검사는 ChatIdempotencyService가 한다
+    private void validateIdempotencyKeyExists(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
     }
 
     private StartChatResponse processStart(Long userId, String text, Runnable onCommitted) {

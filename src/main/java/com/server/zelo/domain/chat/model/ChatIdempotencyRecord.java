@@ -19,8 +19,7 @@ public record ChatIdempotencyRecord(
         return new ChatIdempotencyRecord(false, requestHash, null, null, null, null);
     }
 
-    public static ChatIdempotencyRecord done(String requestHash, Long roomId, ChatMessageResponse message,
-                                             ErrorCode failure) {
+    public static ChatIdempotencyRecord done(String requestHash, Long roomId, ChatMessageResponse message, ErrorCode failure) {
         return new ChatIdempotencyRecord(true, requestHash, roomId, message.messageId(),
                 message.quoteCardStatus(), failure);
     }

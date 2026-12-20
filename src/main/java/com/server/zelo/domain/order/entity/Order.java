@@ -48,7 +48,7 @@ public class Order extends BaseTimeEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    // 견적 ID가 코드형식이니
+    // 견적 ID가 UUID로 만들어져 문자열
     @Column(name = "quote_id", length = 100, nullable = false, unique = true)
     private String quoteId;
 

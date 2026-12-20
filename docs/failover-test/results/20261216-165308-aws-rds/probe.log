@@ -1,0 +1,34 @@
+배송지 420개를 미리 만든다...
+로그인 성공. 프로브를 시작한다 (간격 1.0초, Ctrl+C로 종료)
+  ✗ reissue 실패 시작 status=401 
+  ✓ reissue 복구 (6.0초 만에)
+  … 10초 경과
+  … 20초 경과
+  … 30초 경과
+  … 40초 경과
+  … 50초 경과
+  … 60초 경과
+  … 70초 경과
+  ✗ addr_create 실패 시작 status=409 
+  … 80초 경과
+  ✗ addr_delete 실패 시작 status=0 TimeoutError
+  ✗ db_read 실패 시작 status=0 TimeoutError
+  ✗ login 실패 시작 status=0 TimeoutError
+  … 90초 경과
+  ✓ db_read 복구 (22.0초 만에)
+  ✓ addr_delete 복구 (19.0초 만에)
+  ✓ login 복구 (24.0초 만에)
+  … 100초 경과
+  ✓ addr_create 복구 (28.0초 만에)
+  ✗ reissue 실패 시작 status=401 
+  ✓ reissue 복구 (3.0초 만에)
+  … 110초 경과
+  … 120초 경과
+  … 130초 경과
+  … 140초 경과
+  … 150초 경과
+  … 160초 경과
+  … 170초 경과
+  … 180초 경과
+  … 190초 경과
+종료. 확인 결과: {"checked": true, "created_acked": 587, "deleted_acked": 168, "lost": [], "resurrected": [], "session_lost": 2, "cleaned": 419}

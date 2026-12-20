@@ -1,0 +1,18 @@
+=== i-09515932a613bd20a
+Success	16:31:01
+--- Redis 락 키
+lock:user:address:1 pttl=55190 owner=67d511ba-5527-47aa-ba4a-80a1b649750d:91 
+--- 스레드 덤프: DB 응답 대기(readMore) 스레드
+"http-nio-8080-exec-1" #91 [95] 락 안
+"http-nio-8080-exec-7" #97 [101] 락 밖
+--- 끝
+	
+=== i-0d92f06f589f9f1f5
+Success	16:31:01
+--- Redis 락 키
+lock:user:address:1 pttl=54577 owner=67d511ba-5527-47aa-ba4a-80a1b649750d:91 
+--- 스레드 덤프: DB 응답 대기(readMore) 스레드
+"http-nio-8080-exec-6" #96 [100] 락 밖
+--- 끝
+	
+captured

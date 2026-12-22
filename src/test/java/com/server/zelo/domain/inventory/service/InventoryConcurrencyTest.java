@@ -111,6 +111,7 @@ class InventoryConcurrencyTest {
 
             // then
             assertThat(result.failures()).isEmpty();
+            assertThat(result.successCount()).isEqualTo(2);
         }
         assertThat(inventoryRepository.findById(stock.inventoryId()).orElseThrow().getReservedQuantity()).isZero();
         assertThat(inventoryRepository.findById(otherStock.inventoryId()).orElseThrow().getReservedQuantity()).isZero();

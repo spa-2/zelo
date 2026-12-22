@@ -61,10 +61,32 @@ public class Concurrency {
     public record SavedOrder(Long userId, Long orderId, String portoneId, Stock stock) {
     }
 
+    public record PlacedOrder(Long userId, Long orderId) {
+    }
+
     public Stock saveStock(int stockQuantity) {
         return transactionTemplate.execute(status -> {
             Inventory inventory = inventoryRepository.save(Inventory.of(saveProduct(), stockQuantity));
             return toStock(inventory);
+        });
+    }
+
+    // 여러 상품을 주어진 순서대로 담은 결제 대기 주문. 상품마다 재고 1개를 선점해 둔다
+    public PlacedOrder saveReservedOrder(Stock... stocks) {
+        return transactionTemplate.execute(status -> {
+            User user = userRepository.save(
+                    User.of("concurrency-" + token() + "@test.dev", "test-password", "동시성 테스트", "01012345678"));
+            long totalAmount = UNIT_PRICE * stocks.length;
+            Order order = Order.of(user, "CONCURRENCY-" + token(), "동시성 테스트 주문", ActorType.USER, null, totalAmount,
+                    ShippingAddress.of("홍길동", "01012345678", "12345", "테스트 주소"));
+            for (Stock stock : stocks) {
+                Inventory inventory = inventoryRepository.findById(stock.inventoryId()).orElseThrow();
+                inventory.reserve(1);
+                Product product = inventory.getProduct();
+                OrderItem.of(order, product, product.getName(), "1개", UNIT_PRICE, 1, UNIT_PRICE);
+            }
+            Order saved = orderRepository.save(order);
+            return new PlacedOrder(user.getId(), saved.getId());
         });
     }
 
@@ -175,6 +197,15 @@ public class Concurrency {
         jdbcTemplate.update("delete from orders where id = ?", orderId);
         userRepository.deleteById(savedOrder.userId());
         delete(savedOrder.stock());
+    }
+
+    // 결제 실패 처리가 남긴 이력까지 지운다. 상품과 재고는 따로 지운다
+    public void delete(PlacedOrder placedOrder) {
+        Long orderId = placedOrder.orderId();
+        jdbcTemplate.update("delete from order_audit_logs where order_id = ?", orderId);
+        jdbcTemplate.update("delete from order_items where order_id = ?", orderId);
+        jdbcTemplate.update("delete from orders where id = ?", orderId);
+        userRepository.deleteById(placedOrder.userId());
     }
 
     public void delete(Stock stock) {
